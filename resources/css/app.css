@@ -1,0 +1,775 @@
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+@import './components/scrollbar.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source "../**/*.blade.php";
+@source "../**/*.js";
+@source "../**/*.vue";
+
+@theme {
+
+    /* ── Tipografia (AKOP Pro · minimal) ──────────────── */
+    --font-sans:    'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono:    'Space Mono', ui-monospace, monospace;
+    --font-display: 'Hanken Grotesk', system-ui, sans-serif;
+
+    /* Font used EXCLUSIVELY by the public pages (marketing/auth) — PolicyPilot
+       pattern. Do NOT use on internal pages (which use Inter/Hanken Grotesk). */
+    --font-m:       'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+    /* ── AKOP Pro palette · minimal ───────────────────────
+       Neutrals with a navy undertone (#1A1A2E) + one accent  */
+    --color-canvas:       #fafafc;   /* page background           */
+    --color-surface:      #ffffff;   /* cards / surfaces          */
+    --color-raised:       #f3f3f7;   /* raised surface / hover    */
+
+    --color-ink:          #1A1A2E;   /* headings — brand navy     */
+    --color-body:         #43465a;   /* primary text              */
+    --color-muted:        #6b6e82;   /* secondary text            */
+    --color-faint:        #9b9eb2;   /* tertiary / placeholder    */
+    --color-meta:         #82859a;   /* mono metadata (mono)      */
+
+    --color-line:         #eaeaf1;   /* hairlines                 */
+    --color-line-2:       #e1e1ec;   /* slightly stronger border  */
+
+    --color-accent:       #2466c9;   /* the single brand action   */
+    --color-accent-press: #1f57ac;   /* accent, pressed           */
+    --color-accent-soft:  #eaf1fb;   /* accent tint background    */
+    --color-accent-line:  #d4e2f5;   /* accent border             */
+
+    --color-good:         #1f9d6b;   /* positive / done           */
+    --color-good-soft:    #edf7f2;
+    --color-good-line:    #d8eee4;
+
+    --color-bad:          #c0433e;   /* error / destructive       */
+    --color-bad-soft:     #fbeeed;
+    --color-bad-line:     #f0d3d1;
+
+    --color-hot:          #c77a17;   /* "hot"                     */
+    --color-hot-soft:     #fbf3e7;
+    --color-hot-line:     #f0e0c4;
+
+    /* ── Text on the matching *-soft background ───────────────
+       The plain tone (--color-good etc.) is calibrated as an ICON and
+       BORDER color on white; over its own soft tint it lands around 3:1,
+       which is fine for a 15px check mark and not fine for a sentence.
+       These are the same hues taken dark enough to read as body copy —
+       used by the toast bar, and by anything else that fills a block with
+       a tone and then writes inside it. */
+    --color-good-ink:     #0f6247;
+    --color-bad-ink:      #8f2f2b;
+    --color-hot-ink:      #8a5310;
+    --color-accent-ink:   #1a4a94;
+
+    /* Agenda board lanes (`App\Enums\LaneColor`), after MeisterTask: a
+       column is a pastel head and a lighter body of one hue. Which hue a
+       column wears is the browser's preference (agenda-lanes.js), so these are
+       named for the colour, not for a day. `-ink` is the head's text — the hue
+       taken dark enough to read on its own pastel, as the tones' are. */
+    --color-lane-slate:       #dde0ea;
+    --color-lane-slate-body:  #f4f5f8;
+    --color-lane-slate-ink:   #43465a;
+    --color-lane-violet:      #dcd3fb;
+    --color-lane-violet-body: #f5f2fe;
+    --color-lane-violet-ink:  #4a37a3;
+    --color-lane-blue:        #cfe0f8;
+    --color-lane-blue-body:   #f1f6fd;
+    --color-lane-blue-ink:    #1a4a94;
+    --color-lane-teal:        #c6e9e3;
+    --color-lane-teal-body:   #eff9f7;
+    --color-lane-teal-ink:    #13615a;
+    --color-lane-green:       #d5ecc8;
+    --color-lane-green-body:  #f3faef;
+    --color-lane-green-ink:   #2f6420;
+    --color-lane-amber:       #f8e0b4;
+    --color-lane-amber-body:  #fef8ec;
+    --color-lane-amber-ink:   #7f4d0e;
+    --color-lane-pink:        #f5d2e3;
+    --color-lane-pink-body:   #fdf2f7;
+    --color-lane-pink-ink:    #86295a;
+    --color-lane-red:         #f7cfcb;
+    --color-lane-red-body:    #fdf2f1;
+    --color-lane-red-ink:     #8f2f2b;
+
+    /* ── VIVID palette · public pages (marketing/auth) ────────
+       EXCLUSIVE use for the public landing/auth — "PolicyPilot"
+       visual pattern: brand blue + near-black neutrals + pastels.
+       Do NOT use on internal pages (which follow the single accent). */
+    --color-m-blue:       #1F6FEB;   /* brand blue                 */
+    --color-m-blue-deep:  #0B4FD6;   /* brand-deep                 */
+    --color-m-indigo:     #1B63E8;   /* hero gradient blue         */
+    --color-m-violet:     #7b5cff;   /* purple (card pastel)       */
+    --color-m-lilac:      #a99bff;   /* lilac                      */
+    --color-m-lilac-soft: #f2efff;   /* very light lilac backgr.   */
+    --color-m-amber:      #ff9f2e;   /* orange / yellow            */
+    --color-m-amber-deep: #f5860a;
+    --color-m-amber-soft: #fff3e2;
+    --color-m-ink:        #101014;   /* near-black text (ink)      */
+    --color-m-ink-2:      #221d4d;   /* raised surface on dark        */
+    --color-m-text:       #101014;   /* text alias (ink)           */
+    --color-m-muted:      #6B7280;   /* secondary text (muted)     */
+
+    /* legacy aliases (compat with older styles) */
+    --color-brand:        #144A6E;
+    --color-done:         #1f9d6b;
+    --color-cream:        #fafafc;
+
+    /* ── Escala tipográfica (AKOP Pro · 12/14/16) ─────────
+       Escala das páginas internas — leitura confortável sem forçar a vista.
+       O header/top bar NÃO usa esta escala: ele fica congelado na escala
+       antiga (11/13/15) via --text-hdr-* logo abaixo, propositalmente. */
+    --text-xs:    12px;   --text-xs--line-height:   1.45;
+    --text-sm:    14px;   --text-sm--line-height:   1.5;
+    --text-base:  16px;   --text-base--line-height: 1.55;
+    --text-lg:    19px;   --text-lg--line-height:   1.45;
+    --text-xl:    21px;   --text-xl--line-height:   1.35;
+    --text-2xl:   25px;   --text-2xl--line-height:  1.2;
+
+    /* ── Frozen header/top bar scale (do not touch) ───────
+       Keeps exactly the visual metrics from before the legibility
+       revision above — use only inside #app-header. */
+    --text-hdr-xs:   11px;   --text-hdr-xs--line-height:   1.4;
+    --text-hdr-sm:   13px;   --text-hdr-sm--line-height:   1.45;
+    --text-hdr-base: 15px;   --text-hdr-base--line-height: 1.5;
+
+    /* system radii */
+    --radius-field:       9px;   /* rounded-field  — inputs               */
+    --radius-button:      10px;  /* rounded-button — buttons              */
+    --radius-card:        13px;  /* rounded-card   — cards                */
+    /* rounded-lane — a board column and the cards on it (the agenda's week,
+       the home's stages), and the home's "Para decidir hoje" card with the
+       pile under it. Nearly square, after MeisterTask's board: a column is a
+       strip of the page, not a floating card, and a card inside one never
+       rounds more than the column holding it. */
+    --radius-lane:        4px;
+
+    /* component metrics off the 4px grid (become named utilities) */
+    --spacing-card:       22px;  /* p-card    — card/panel padding         */
+    --spacing-gutter:     18px;  /* gap-gutter — gap between cards/columns */
+    --spacing-control:    38px;  /* h/w-control — button/icon-btn height   */
+    --spacing-icon-xs:    13px;  /* size-icon-xs — inline check/indicator  */
+    --spacing-icon:       15px;  /* size-icon    — default UI icon         */
+    --spacing-icon-lg:    18px;  /* size-icon-lg — header icons            */
+
+    /* focus/elevation — soft diffuse shadow (no outline, no hard ring).
+       These become the shadow-focus / shadow-focus-bad / shadow-focus-good
+       and shadow-btn-hover / shadow-btn-active utilities. */
+    --shadow-focus:       0 0 8px 1px color-mix(in srgb, var(--color-accent) 34%, transparent);
+    --shadow-focus-bad:   0 0 8px 1px color-mix(in srgb, var(--color-bad)    34%, transparent);
+    --shadow-focus-good:  0 0 8px 1px color-mix(in srgb, var(--color-good)   32%, transparent);
+    --shadow-btn-hover:   0 4px 12px color-mix(in srgb, var(--color-ink)     18%, transparent);
+    --shadow-btn-active:  0 1px 4px  color-mix(in srgb, var(--color-ink)     12%, transparent);
+    /* ─────────────────────────────────────────────────── */
+
+    /* system default easing */
+    --ease-standard: cubic-bezier(.32,.72,0,1);
+
+    --animate-none: none;
+    --animate-spin: spin 1s linear infinite;
+    --animate-spin-slow: spin 2s linear infinite;
+    --animate-dots: dots 1.5s steps(4, end) infinite;
+
+    --animate-ping: ping 1s var(--ease-out) infinite;
+    --animate-ping-sm: ping-sm 1s var(--ease-out) infinite;
+    --animate-ping-once: ping 1s var(--ease-out);
+
+    --animate-pulse: pulse 2s var(--ease-in-out) infinite;
+    --animate-pulse-once: pulse 2s var(--ease-in-out);
+
+    --animate-bounce: bounce 1s infinite;
+    --animate-bounce-once: bounce 1s linear;
+    --animate-bounce-once-fast: bounce 0.5s ease-in;
+    --animate-bounce-once-slow: bounce 1.5s linear;
+
+    --animate-slide-down: slide-down 1s ease-out;
+    --animate-slide-up: slide-up 1s ease-out;
+    --animate-slide-up-fast: slide-up 0.5s ease-out;
+    --animate-slide-up-slow: slide-up 1.5s ease-out;
+
+    --animate-slide-left-right: slide-left-right 1s ease-out;
+    --animate-slide-left-right-fast: slide-left-right 0.5s ease-out;
+    --animate-slide-left-right-slow: slide-left-right 3s ease-out;
+    --animate-slide-left-right-loop: slide-left-right-loop 1s ease-out infinite;
+    --animate-slide-left-right-fast-loop: slide-left-right-loop 0.5s ease-out infinite;
+    --animate-slide-left-right-slow-loop: slide-left-right-loop 5s ease-out infinite;
+
+    --animate-slide-right-left: slide-right-left 1s ease-out;
+    --animate-slide-right-left-fast: slide-right-left 0.5s ease-out;
+    --animate-slide-right-left-slow: slide-right-left 3s ease-out;
+    --animate-slide-right-left-loop: slide-right-left-loop 1s ease-out infinite;
+    --animate-slide-right-left-fast-loop: slide-right-left-loop 0.5s ease-out infinite;
+    --animate-slide-right-left-slow-loop: slide-right-left-loop 5s ease-out infinite;
+
+    --animate-slide-out-left: slide-out-left 1s ease-out;
+    --animate-slide-out-right: slide-out-right 1s ease-out;
+
+    --animate-fade-in: fade-in 1s ease-out;
+    --animate-fade-in-fast: fade-in 0.5s ease-out;
+    --animate-fade-in-slow: fade-in 1.5s ease-out;
+
+    --animate-fade-out: fade-out 1s ease-out;
+    --animate-fade-out-fast: fade-out 0.5s ease-out;
+    --animate-fade-out-slow: fade-out 1.5s ease-out;
+
+    /* Swap animations (one-shot) */
+    --animate-slide-down-fade-out: slide-down-fade-out 0.9s ease-in-out forwards;
+    --animate-slide-up-fade-in: slide-up-fade-in 0.9s ease-in-out forwards;
+
+    /* Swap animations (looping) */
+    --animate-slide-down-fade-out-loop: slide-down-fade-out-loop 8s ease-in-out infinite;
+    --animate-slide-up-fade-in-loop: slide-up-fade-in-loop 8s ease-in-out infinite;
+
+    --animate-wiggle: wiggle 1s linear infinite;
+    --animate-wiggle-once: wiggle 1s linear;
+
+    /* Hero ambient animations */
+    --animate-badge-float: badge-float 4s ease-in-out infinite;
+    --animate-badge-dot:   badge-dot 2s ease-in-out infinite;
+    --animate-ambient-fade-in: ambient-fade-in 2s ease 0.3s forwards;
+    --animate-orb-1: ambient-fade-in 1.8s ease forwards, orb-drift-1 20s ease-in-out 1.8s infinite;
+    --animate-orb-2: ambient-fade-in 2.2s ease forwards, orb-drift-2 25s ease-in-out 2.2s infinite;
+    --animate-orb-3: ambient-fade-in 2.6s ease forwards, orb-drift-3 18s ease-in-out 2.6s infinite;
+    --animate-fade-up: fade-up 0.6s ease both;
+    --animate-hero-breathe: hero-breathe 12s ease-in-out infinite alternate;
+    --animate-glow-pulse: glow-pulse 4s ease-in-out infinite alternate;
+
+    /* App chrome (header condensável) */
+    --animate-popover-pop: popover-pop .26s var(--ease);
+    --animate-chrome-fade: chrome-fade .26s var(--ease);
+
+    /* Section nav (customer page): confirms where a "Nesta página" click
+       landed by flashing the matching heading, not just the scroll itself. */
+    --animate-section-flash: section-flash .9s ease-out;
+
+    /* An agenda entry just finished or edited (agenda-entry.js marks the row
+       that comes back with data-just): the check lands with a small
+       overshoot, and the row glows once in the tone of what happened. */
+    --animate-entry-check: entry-check .42s cubic-bezier(.34,1.56,.64,1);
+    --animate-entry-done: entry-done .9s ease-out;
+    --animate-entry-edited: entry-edited .9s ease-out;
+    --animate-label-in: label-in .22s cubic-bezier(.34,1.56,.64,1);
+
+    /* <dialog> zoom in/out — tied to the native [open] attribute rather than
+       a transition, since dialog is display:none while closed and every
+       open is a fresh display:none -> block flip: the keyframes restart
+       from scratch every time with no rAF/timing juggling needed. */
+    --animate-modal-in: modal-in .58s cubic-bezier(.84,1.56,.14,1) both;
+    --animate-modal-out: modal-out .15s ease-out both;
+
+    /* WhatsApp setup card: a step changing state. Played only on the parts
+       that actually changed — step-progress.js decides which — and staggered
+       so one change reads as a sequence rather than a swap: the finished step
+       settles, its bar fills, its tick lands, the next step rises in. `both`
+       keeps a delayed part hidden until its turn instead of flashing first. */
+    --animate-step-settle: step-rise .32s var(--ease-standard) both;
+    --animate-step-fill: step-fill .45s var(--ease-standard) .12s both;
+    --animate-step-tick: step-tick .42s cubic-bezier(.34,1.56,.64,1) .24s both;
+    --animate-step-rise: step-rise .42s var(--ease-standard) .36s both;
+
+    /* WhatsApp setup, direct-connection pairing: the line sweeping the drawn camera's
+       frame, so the phone beside the QR Code reads as a camera looking. */
+    --animate-scan: scan 2.4s ease-in-out infinite;
+
+    /* keyframes */
+    @keyframes dots {
+        0%, 20% { content: ""; }
+        40% { content: "."; }
+        60% { content: ".."; }
+        80% { content: "..."; }
+        100% { content: ""; }
+    }
+
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+    }
+
+    @keyframes ping {
+        0%   { transform: scale(1); opacity: 1; }
+        75%,
+        100% { transform: scale(2); opacity: 0; }
+    }
+
+    @keyframes ping-sm {
+        0%   { transform: scale(1);   opacity: 1; }
+        80%,
+        100% { transform: scale(1.2); opacity: 0; }
+    }
+
+    @keyframes pulse {
+        0%,100% { opacity: 1; }
+        50%     { opacity: .5; }
+    }
+
+    @keyframes bounce {
+        0%,100% {
+            transform: translateY(-25%);
+            animation-timing-function: cubic-bezier(0.8,0,1,1);
+        }
+        50% {
+            transform: translateY(0);
+            animation-timing-function: cubic-bezier(0,0,0.2,1);
+        }
+    }
+
+    @keyframes wiggle {
+        0%,100% { transform: rotate(-3deg); }
+        50%     { transform: rotate(3deg); }
+    }
+
+    @keyframes card-entry {
+        from { opacity: 0; transform: translateY(24px) scale(0.97); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes card-float {
+        0%,100% { transform: translateY(0); }
+        50%     { transform: translateY(-8px); }
+    }
+
+    @keyframes ring-pulse {
+        0%   { transform: translate(-50%,-50%) scale(0.45); opacity: 0; }
+        15%  { opacity: 0.7; }
+        100% { transform: translate(-50%,-50%) scale(1); opacity: 0; }
+    }
+
+    @keyframes ambient-fade-in {
+        to { opacity: 1; }
+    }
+
+    @keyframes popover-pop {
+        from { opacity: 0; transform: scale(.7); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes chrome-fade {
+        from { opacity: 0; transform: translateY(6px); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    /* The click flash on a section title ("Nesta página"): pulses in the
+       accent tint and fades back to the heading's own (none) — the one
+       moment a title gets a fill (x-section-title). In the palette, not the
+       orange it used to borrow from Tailwind's default scale. */
+    @keyframes entry-check {
+        0%   { transform: scale(.3); opacity: 0; }
+        60%  { transform: scale(1.25); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* No closing frame: each fades back to whatever background the row
+       already has (a card's surface, a list's none). */
+    @keyframes entry-done {
+        0%   { background-color: var(--color-good-soft); }
+    }
+
+    @keyframes entry-edited {
+        0%   { background-color: var(--color-accent-soft); }
+    }
+
+    /* The pill that says the answer on an entry (x-agenda.message-label). */
+    @keyframes label-in {
+        from { opacity: 0; transform: translateY(3px) scale(.92); }
+    }
+
+    @keyframes section-flash {
+        0%   { background-color: var(--color-accent-line); }
+        100% { background-color: transparent; }
+    }
+
+    @keyframes step-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes scan {
+        0%, 100% { transform: translateY(0); }
+        50%      { transform: translateY(8rem); }
+    }
+
+    @keyframes step-fill {
+        from { transform: scaleX(0); }
+        to   { transform: none; }
+    }
+
+    @keyframes step-tick {
+        0%   { opacity: 0; transform: scale(.3); }
+        60%  { opacity: 1; transform: scale(1.18); }
+        100% { opacity: 1; transform: none; }
+    }
+
+    @keyframes modal-in {
+        from { opacity: 0; transform: scale(.95); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes modal-out {
+        from { opacity: 1; transform: none; }
+        to   { opacity: 0; transform: scale(.95); }
+    }
+
+    @keyframes orb-drift-1 {
+        0%,100% { transform: translate(0,0) scale(1); }
+        35%     { transform: translate(-22px,28px) scale(1.07); }
+        68%     { transform: translate(14px,-16px) scale(0.94); }
+    }
+
+    @keyframes orb-drift-2 {
+        0%,100% { transform: translate(0,0) scale(1); }
+        40%     { transform: translate(24px,-20px) scale(1.09); }
+        72%     { transform: translate(-12px,12px) scale(0.97); }
+    }
+
+    @keyframes orb-drift-3 {
+        0%,100% { transform: translate(0,0); }
+        50%     { transform: translate(-16px,18px); }
+    }
+
+    @keyframes badge-float {
+        0%,100% { transform: translateY(0); }
+        50%     { transform: translateY(-5px); }
+    }
+
+    @keyframes badge-dot {
+        0%,100% { opacity: 1; }
+        50%     { opacity: 0.4; }
+    }
+
+    @keyframes fade-up {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes hero-breathe {
+        0%   { opacity: .65; }
+        50%  { opacity: 1; }
+        100% { opacity: .72; }
+    }
+
+    @keyframes glow-pulse {
+        from { opacity: .7; transform: scale(.96); }
+        to   { opacity: 1; transform: scale(1.04); }
+    }
+
+    @keyframes slide-up {
+        0%          { transform: translateY(0); }
+        50%,100%    { transform: translateY(-100%); }
+    }
+
+    @keyframes slide-down {
+        0%          { transform: translateY(0); }
+        50%,100%    { transform: translateY(100%); }
+    }
+
+    @keyframes slide-left-right {
+        0%          { transform: translateX(-200%); opacity: 0 }
+        50%    { transform: translateX(0); }
+        100%    { transform: translateX(0); opacity: 1 }
+    }
+
+    @keyframes slide-right-left {
+        0%          { transform: translateX(200%); opacity: 0 }
+        50%    { transform: translateX(0); }
+        100%    { transform: translateX(0); opacity: 1 }
+    }
+
+    @keyframes slide-left-right-loop {
+        0%          { transform: translateX(-200%); opacity: 0 }
+        50%,75%    { transform: translateX(0); opacity: 1 }
+        100%    { transform: translateX(0); opacity: 0 }
+    }
+
+    @keyframes slide-right-left-loop {
+        0%          { transform: translateX(200%); opacity: 0 }
+        50%,75%    { transform: translateX(0); opacity: 1 }
+        100%    { transform: translateX(0); opacity: 0 }
+    }
+
+    @keyframes slide-out-left {
+        0%          { transform: translateX(0); }
+        50%,100%    { transform: translateX(-200%); }
+    }
+
+    @keyframes slide-out-right {
+        0%          { transform: translateX(0); }
+        50%,100%    { transform: translateX(200%); }
+    }
+
+    @keyframes fade-in {
+        0%          { opacity: 0; }
+        50%,100%    { opacity: 1; }
+    }
+
+    @keyframes fade-out {
+        0%          { opacity: 1; }
+        50%,100%    { opacity: 0; }
+    }
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    --backdrop-blur: 0.15rem;
+    --ease: cubic-bezier(.32,.72,0,1);
+    --canvas: #fafafc;
+    /* Selectable background (session): always a two-color gradient that works
+       together, with a transparent centre — the corners get tinted and the
+       middle stays clean. */
+    --wash: linear-gradient(transparent, transparent);
+}
+
+/* ── Base minimal (AKOP Pro) ─────────────────────────── */
+@layer base {
+    body {
+        font-family: var(--font-sans);
+        color: var(--color-body);
+        font-size: var(--text-base);
+        line-height: var(--text-base--line-height);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+        background:
+            var(--wash),
+            radial-gradient(120% 130% at 12% -5%, rgba(74,144,217,.06), transparent 50%),
+            radial-gradient(110% 120% at 88% -8%, rgba(99,102,241,.045), transparent 48%),
+            var(--canvas);
+        background-attachment: fixed;
+        transition: background-color .4s var(--ease);
+    }
+    /*
+      Translucent, never a solid tint — and that is the whole point.
+
+      This used to be `--color-accent-soft`, the *same* token used as a
+      background by every tinted surface in the app: the banners, the
+      inline-edit hover, the selected chip, the checked checkbox. Selecting text
+      inside one of those painted the highlight in exactly the colour already
+      underneath it (#eaf1fb over #eaf1fb), so the selection was invisible and
+      the text read as unselectable. It never was — Cmd+C worked the whole time,
+      which is what made it look like a component bug rather than a colour.
+
+      Blending with what is behind means the highlight cannot coincide with any
+      surface, present or future, including the good/hot/bad tints where a pale
+      blue was merely weak rather than invisible. No `color` here on purpose:
+      the text keeps its own, so a `text-good` label stays green while selected.
+
+      `color-mix` is already the floor this project builds on — Tailwind 4 uses
+      it internally and requires the same browsers.
+    */
+    ::selection { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+    input::placeholder,
+    textarea::placeholder { color: var(--color-faint); }
+    :focus-visible {
+        outline: none;
+        box-shadow: var(--shadow-focus);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* ------------------------------------------------
+   Inline edit (x-forms.inline-edit)
+
+   Two declarations that have no Tailwind utility, and nothing else — the rest
+   of the component is utilities in its Blade file, as the frontend rules
+   require.
+
+   **`font: inherit`** is the whole component. It is what lets one control serve
+   a 25px display heading and a 14px value in a cramped fact row. The editor
+   used to be an `x-forms.input` — 40px tall, `w-64`, `text-sm` — so it came out
+   *smaller* than the H1 it replaced and three times wider than the phone
+   number, shoving the row down a line. Inheriting means it has no size of its
+   own to be wrong. Tailwind can express `color: inherit` (`text-inherit`) but
+   not the four font longhands, which is why this block exists at all.
+
+   **The mirror** is measured against, never seen: it is handed the input's own
+   computed typography and text, and its width becomes the input's. It cannot be
+   styled with utilities for the reason the frontend rules give in as many
+   words — the element is created in JS, so any class name on it would be a
+   runtime string, purged from the stylesheet, and it would render as a visible
+   span of text at the bottom of the page. `field-sizing: content` replaces the
+   whole mechanism in one line and has no Firefox yet.
+-------------------------------------------------- */
+[data-ak-inline-edit-input] {
+    font: inherit;
+    letter-spacing: inherit;
+}
+
+[data-ak-inline-edit-mirror] {
+    position: absolute;
+    top: 0;
+    left: -9999px;
+    visibility: hidden;
+    white-space: pre;
+    pointer-events: none;
+}
+
+dialog::backdrop {
+    background: rgba(56, 61, 72, 0.75);
+    backdrop-filter: blur(var(--backdrop-blur));
+}
+
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]::before,
+[data-tooltip]::after {
+    --scale: 0;
+    --tooltip-color: #3a4a64;
+    --arrow-size:8px;
+    position: absolute;
+    top: -.25rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(var(--translate-y, 0)) scale(var(--scale));
+    transition: 100ms transform;
+    transform-origin: bottom center;
+}
+
+[data-tooltip]::before {
+    --translate-y: calc(-100% - var(--arrow-size));
+    content: attr(data-tooltip);
+    width: max-content;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: normal;
+    padding: .1rem .7rem;
+    color: #ece7e7;
+    background: var(--tooltip-color);
+    border-radius: .3rem;
+    border: none;
+}
+
+[data-tooltip]::after {
+    --translate-y: calc(-1 * var(--arrow-size) - 1px);
+    content: '';
+    border: var(--arrow-size) solid transparent;
+    border-top-color: var(--tooltip-color);
+    transform-origin: top center;
+}
+
+[data-tooltip]:hover::before,
+[data-tooltip]:hover::after{
+    --scale: 1;
+}
+
+/* ── Hero background effects ────────────────────────── */
+
+.hero-grid {
+    background-image:
+        linear-gradient(rgba(109, 43, 126, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(43,76,126,0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 60% 60% at 62% 40%, black 15%, transparent 60%);
+    -webkit-mask-image: radial-gradient(ellipse 60% 60% at 62% 40%, black 15%, transparent 60%);
+}
+
+/* ── Highlighter underline ───────────────────────────── */
+.mark-highlight {
+    text-decoration: none;
+    padding-bottom: 2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q25 0 50 5Q75 9 100 3Q125-1 150 5Q175 9 200 4L200 10Q175 14 150 9Q125 5 100 10Q75 14 50 9Q25 5 0 10Z' fill='%23D95F02' opacity='0.35'/%3E%3C/svg%3E");
+    background-position: 0 100%;
+    background-size: 100% 10px;
+    background-repeat: no-repeat;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+/* ── CTA Aurora effects ─────────────────────────────── */
+
+/* Diffuse glow trail behind the button */
+.cta-glow {
+    @apply absolute -inset-3 rounded-2xl pointer-events-none;
+    background: conic-gradient(
+        from 0deg,
+        transparent 0%,
+        transparent 70%,
+        rgba(124,58,237,0.25) 80%,
+        rgba(99,102,241,0.15) 85%,
+        transparent 95%,
+        transparent 100%
+    );
+    filter: blur(10px);
+    animation: spin 3s linear infinite;
+}
+
+/* Border beam container */
+.cta-ring {
+    @apply absolute -inset-0.5 rounded-xl overflow-hidden pointer-events-none;
+}
+/* Spinning beam — narrow bright spot */
+.cta-ring::before {
+    content: '';
+    @apply absolute;
+    inset: -50%;
+    background: conic-gradient(
+        from 0deg,
+        transparent 0%,
+        transparent 72%,
+        #a78bfa 78%,
+        #c4b5fd 80%,
+        #fff 81%,
+        #c4b5fd 82%,
+        #a78bfa 84%,
+        transparent 90%,
+        transparent 100%
+    );
+    animation: spin 3s linear infinite;
+}
+
+/* ── Glow Button (reusable component) ──────────────────
+   Usa @property para animar o ângulo do conic-gradient
+   de forma nativa (sem rotacionar o elemento inteiro).
+   Paleta: accent #D95F02 → brand #144A6E → violeta
+────────────────────────────────────────────────────── */
+
+@property --glow-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes glow-btn-spin {
+    to { --glow-angle: 360deg; }
+}
+
+.glow-btn-wrapper {
+    position: relative;
+}
+
+/* Bloom suave atrás do botão */
+.glow-btn-bloom {
+    position: absolute;
+    inset: 3px;
+    border-radius: 18px;
+    background: conic-gradient(
+        from var(--glow-angle),
+        #02d938 0%,
+        #407da5 35%,
+        #6366f1 65%,
+        #02d938 100%
+    );
+    filter: blur(14px);
+    opacity: 0.55;
+    animation: glow-btn-spin 4s linear infinite;
+    pointer-events: none;
+}
+
+/* Borda animada — 2px visível em volta do inner */
+.glow-btn-ring {
+    background: conic-gradient(
+        from var(--glow-angle),
+        #02d958 0%,
+        #287cb4 35%,
+        #818cf8 65%,
+        #02d958 100%
+    );
+    animation: glow-btn-spin 4s linear infinite;
+}

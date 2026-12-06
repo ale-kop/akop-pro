@@ -1,0 +1,18 @@
+{
+  "name": "akop-direct-connection",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "spike": "node spike/run.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "protobufjs": "8.8.1"
+  },
+  "devDependencies": {
+    "vitest": "5.0.5"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "flare": {
+      "source": "spatie/flare-cli",
+      "sourceType": "github",
+      "skillPath": "skills/flare/SKILL.md",
+      "computedHash": "50cf1c0827dcde90217dca8e8664321cf1c0e8c7d57dba94e4dd92a72cc849a3"
+    }
+  }
+}

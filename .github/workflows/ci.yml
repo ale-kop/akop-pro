@@ -1,0 +1,127 @@
+# Both suites, on every push to main and every pull request.
+#
+# The PHP suite runs against a real PostgreSQL with the two roles RLS needs —
+# the policies only exist there, which is why there is no SQLite shortcut —
+# set up by the same script a developer runs once (`composer test:db`).
+#
+# CI has no `.env` of its own: it gets `.env.example` and a fresh key, so a
+# test leaning on a value somebody only has locally fails here rather than
+# passing on one machine. Nothing deploys from this workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHPUnit + Pint
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        # Matches the version the suite runs against locally.
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          # Production runs 8.5.
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, gd, intl, zip, bcmath, exif
+          # The suite does not fit in 512MB in one process (it is run in
+          # chunks locally for that reason); a runner has the room.
+          ini-values: memory_limit=4G
+          coverage: none
+
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Composer cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # Pages render through @vite, and public/build is not committed: without
+      # a manifest every page test fails on "Vite manifest not found".
+      - run: npm ci
+      - run: npm run build
+
+      - name: Code style
+        run: vendor/bin/pint --test
+
+      - name: Test database (both roles, as `composer test:db` makes them)
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/setup-test-database.sql
+
+      - name: Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - run: php artisan test
+
+  js:
+    name: Vitest
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
+  direct-connection:
+    name: Direct-connection sidecar
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: direct-connection
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The server's major: node:sqlite is unflagged from 22.13.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: direct-connection/package-lock.json
+
+      # No install scripts, ever, for the process that holds every seller's creds.
+      - run: npm ci --ignore-scripts
+      - run: npm audit signatures
+      - run: npm test

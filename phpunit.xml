@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <!--
+            One suite over the whole tree, by filename suffix: there are no unit
+            tests today (the invariant that matters most — RLS — only exists
+            against a real PostgreSQL), and a `tests/Unit` entry pointing at a
+            directory nobody created is the kind of config that silently stops
+            running a test somebody adds later.
+        -->
+        <testsuite name="Feature">
+            <directory suffix="Test.php">tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <!--
+            A suíte roda em PostgreSQL, não em SQLite: o isolamento por
+            organização é feito por Row Level Security, que só existe aqui.
+            `akop_pro_test` não é superuser nem dono das tabelas, então as
+            policies valem de verdade para ele; as migrations rodam por
+            `akop_pro_test_owner`, que passa por cima delas por ser o dono.
+            Preparar uma vez: composer test:db
+        -->
+        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
+        <env name="DB_PORT" value="5432"/>
+        <env name="DB_DATABASE" value="akop_pro_testing"/>
+        <env name="DB_USERNAME" value="akop_pro_test"/>
+        <env name="DB_PASSWORD" value="akop_pro_test"/>
+        <env name="DB_MIGRATIONS_USERNAME" value="akop_pro_test_owner"/>
+        <env name="DB_MIGRATIONS_PASSWORD" value="akop_pro_test"/>
+        <env name="DB_URL" value=""/>
+        <env name="DB_MIGRATIONS_URL" value=""/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- A fake key, and deliberately not an empty one. The suite otherwise
+             inherits the real key from .env, which in this project is a
+             production key, and hundreds of these tests throw on purpose.
+             Nothing is transmitted from a test today — Flare defers sending to
+             a lifecycle stage a suite never reaches — but that is a property of
+             the package's internals rather than a decision anybody made.
+             Empty would be worse than fake: an empty key makes Flare skip
+             reporting entirely, which would disable the very wiring
+             ErrorReportingTest exists to check, and it would do it silently. -->
+        <env name="FLARE_KEY" value="phpunit-not-a-real-key"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>
