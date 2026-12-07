@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The value chosen matches that default deliberately: same-origin navigation
  * keeps the full referrer (so in-app links behave normally), cross-origin gets
  * the bare origin, and an HTTPS→HTTP downgrade gets nothing. `same-origin` would
- * be stricter still, at the cost of outbound links from the landing page losing
+ * be stricter still, at the cost of outbound links losing
  * all attribution — a product call, not a security one.
  */
 class SetReferrerPolicy

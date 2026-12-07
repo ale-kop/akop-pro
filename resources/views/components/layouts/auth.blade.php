@@ -19,7 +19,7 @@
         {{ $slot }}
     </div>
 
-    <a href="{{ route('home') }}" class="mt-6 text-sm text-m-muted no-underline hover:text-m-ink">← Voltar ao site</a>
+    <x-legal-links class="mt-6" />
 
 </div>
 

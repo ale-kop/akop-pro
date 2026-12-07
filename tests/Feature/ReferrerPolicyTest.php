@@ -31,7 +31,7 @@ class ReferrerPolicyTest extends TestCase
     public static function guestPageProvider(): array
     {
         return [
-            'landing' => ['home'],
+            'privacy policy' => ['legal.privacy'],
             'login' => ['login.create'],
             // The one that actually carries a secret in the query string.
             'forgot password' => ['password.request'],

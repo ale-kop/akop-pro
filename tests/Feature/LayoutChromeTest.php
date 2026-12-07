@@ -175,11 +175,11 @@ class LayoutChromeTest extends TestCase
 
     /**
      * `Modal.loadAlert()` returns without a word when `#alert-modal` is not on
-     * the page, and every AJAX error goes through it. The marketing layout had
-     * none, so a waitlist sign-up the server refused showed nothing at all.
+     * the page, and every AJAX error goes through it. A layout without it
+     * shows nothing at all when the server refuses.
      */
     #[DataProvider('everyLayout')]
-    public function test_every_layout_carries_the_alert_modal(string $route, bool $signedIn): void
+    public function test_every_layout_that_posts_carries_the_alert_modal(string $route, bool $signedIn): void
     {
         if ($signedIn) {
             $this->actingAs(User::factory()->create(['organization_id' => Organization::factory()->create()]));
@@ -195,7 +195,6 @@ class LayoutChromeTest extends TestCase
         return [
             'app' => ['customers.index', true],
             'auth' => ['login.create', false],
-            'marketing' => ['home', false],
         ];
     }
 

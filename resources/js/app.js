@@ -7,7 +7,6 @@ import * as formSubmit from './modules/form-submit.js'
 import * as sidePanel from './modules/side-panel.js'
 import * as formControls from './modules/form-controls.js'
 import * as header from './modules/header.js'
-import * as marketingNav from './modules/marketing-nav.js'
 import * as smartSelect from './modules/smart-select.js'
 import * as avatar from './modules/avatar.js'
 import * as inlineEdit from './modules/inline-edit.js'
@@ -39,7 +38,6 @@ window.globalModules = {
     "sidePanel"    : sidePanel,
     "formControls"  : formControls,
     "header"        : header,
-    "marketingNav"  : marketingNav,
     "smartSelect"   : smartSelect,
     "avatar"        : avatar,
     "inlineEdit"    : inlineEdit,

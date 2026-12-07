@@ -55,7 +55,7 @@ class ToastBarTest extends TestCase
     }
 
     /**
-     * Sign-in and the landing page have no navbar to dock under, so they get
+     * The sign-in pages have no navbar to dock under, so they get
      * the same bar pinned to the top of the viewport instead of a second copy
      * of the markup.
      */

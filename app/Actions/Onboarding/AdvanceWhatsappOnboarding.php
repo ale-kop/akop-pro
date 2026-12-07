@@ -182,7 +182,7 @@ class AdvanceWhatsappOnboarding
 
         // A bare ENTRAR says what it is doing, because the commonest mistake
         // is somebody who was invited founding an organization of their own
-        // from the landing page instead of the link. It rides in a message
+        // from the sign-up page instead of the link. It rides in a message
         // that is sent anyway, so the warning costs nothing.
         $this->say($onboarding, $invite
             ? 'Boas-vindas ao AKOP Pro! Você foi convidado para a equipe da *'.$invite->organization?->name.'*.'."\n\n".'Só preciso do seu nome: como você se chama?'

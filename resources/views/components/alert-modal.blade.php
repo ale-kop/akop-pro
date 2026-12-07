@@ -3,9 +3,8 @@
     AJAX error opens, and the confirmation a `reload` response shows.
 
     One copy for every layout. It used to be written out in the app layout and
-    again, in an older grey palette, in the auth layout — and not at all in the
-    marketing one, where `loadAlert()` finds no element and returns without a
-    word: a waitlist sign-up the server refused showed nothing. Every layout
+    again, in an older grey palette, in the auth layout. Without it on the page
+    `loadAlert()` finds no element and returns without a word, so every layout
     that can send a `data-ak-ajax` request renders this.
 --}}
 <dialog id="alert-modal" class="fixed inset-0 m-auto w-full max-w-sm rounded-card border border-line-2 p-0 shadow-2xl backdrop:bg-[rgba(26,26,46,.45)] animate-modal-in data-[state=closing]:animate-modal-out">

@@ -33,7 +33,6 @@ use App\Http\Controllers\SharedConversationController;
 use App\Http\Controllers\Superadmin\AuditController;
 use App\Http\Controllers\Superadmin\ConsoleController;
 use App\Http\Controllers\Superadmin\SupportController;
-use App\Http\Controllers\WaitlistController;
 use App\Http\Controllers\WhatsApp\EmbeddedSignupController;
 use App\Http\Controllers\WhatsApp\WhatsAppDemoController;
 use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
@@ -415,8 +414,7 @@ Route::middleware('auth')->prefix('acompanhamento')->name('follow-up.')->group(f
 Route::middleware('auth')->group(function () {
     Route::delete('logout', [LoginController::class, 'destroy'])->name('login.destroy');
 
-    // The app lives at akop.pro/{numeric-user-id} — no subdomain (see the
-    // decision in CLAUDE.md / the landing architecture plan). It comes last in the
+    // The app lives at akop.pro/{numeric-user-id} — no subdomain. It comes last in the
     // group because the segment is free (constrained to digits), like a catch-all
     // route.
     // Two segments, so it does not compete with the catch-all below — but it is
@@ -508,20 +506,17 @@ Route::middleware('auth')->group(function () {
     Route::patch('{user}', [ProfileController::class, 'update'])->whereNumber('user')->name('profile.update');
 });
 
-// Public marketing site
+// The application has no page at `/`: it only leads to the one that applies.
 Route::get('/', function () {
     return auth()->check()
         ? redirect()->route('profile.show', auth()->user())
-        : view('marketing.landing');
+        : redirect()->route('login.create');
 })->name('home');
 
-Route::post('waitlist', [WaitlistController::class, 'store'])
-    ->middleware('throttle:10,1')
-    ->name('waitlist.store');
-
-Route::view('privacy-policy', 'marketing.privacy')->name('marketing.privacy');
-Route::view('terms-of-use', 'marketing.terms')->name('marketing.terms');
-Route::view('data-deletion', 'marketing.data-deletion')->name('marketing.data-deletion');
+// Registered by URL in Meta's console, for App Review: the paths do not change.
+Route::view('privacy-policy', 'legal.privacy')->name('legal.privacy');
+Route::view('terms-of-use', 'legal.terms')->name('legal.terms');
+Route::view('data-deletion', 'legal.data-deletion')->name('legal.data-deletion');
 
 // Component kit — showcase of the real Blade components (x-forms.*).
 //

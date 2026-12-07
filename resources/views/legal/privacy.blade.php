@@ -1,4 +1,4 @@
-<x-layouts.marketing title="Política de Privacidade — AKOP Pro">
+<x-layouts.legal title="Política de Privacidade — AKOP Pro">
 
     <article class="mx-auto max-w-2xl px-6 py-16">
         <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-m-blue">Legal</div>
@@ -18,7 +18,6 @@
             <section>
                 <h2>2. Quais dados coletamos</h2>
                 <ul>
-                    <li><strong>Lista de espera:</strong> nome e e-mail informados voluntariamente no formulário de cadastro do site.</li>
                     <li><strong>Conta de usuário:</strong> nome, e-mail e senha (armazenada de forma criptografada) ao criar uma conta na plataforma.</li>
                     <li><strong>Dados de clientes cadastrados por você:</strong> informações que você insere sobre seus próprios clientes (nome, contatos, histórico de interações) para uso da plataforma.</li>
                     <li><strong>Mensagens de WhatsApp:</strong> quando você conecta o seu WhatsApp ao AKOP Pro, as mensagens trocadas com seus clientes são processadas para gerar briefings, alertas e sugestões — apenas com sua autorização explícita na conexão, em que você também escolhe as conversas pessoais que ficam de fora. Veja a seção 7.</li>
@@ -28,7 +27,6 @@
             <section>
                 <h2>3. Para que usamos esses dados</h2>
                 <ul>
-                    <li>Avisar sobre o lançamento e novidades do produto (lista de espera).</li>
                     <li>Autenticar e dar acesso à sua conta na plataforma.</li>
                     <li>Gerar as funcionalidades de inteligência do produto (briefings, alertas, sugestões de abordagem), processadas com apoio de provedores de IA sob contrato.</li>
                     <li>Cumprir obrigações legais e responder a solicitações dos titulares dos dados.</li>
@@ -42,12 +40,12 @@
 
             <section>
                 <h2>5. Retenção</h2>
-                <p>Mantemos os dados enquanto sua conta estiver ativa ou pelo tempo necessário para cumprir finalidades legais. Dados da lista de espera são mantidos até o lançamento do produto ou até você solicitar a remoção.</p>
+                <p>Mantemos os dados enquanto sua conta estiver ativa ou pelo tempo necessário para cumprir finalidades legais.</p>
             </section>
 
             <section>
                 <h2>6. Seus direitos</h2>
-                <p>Você pode solicitar a qualquer momento: confirmação de tratamento, acesso, correção, anonimização, portabilidade ou eliminação dos seus dados. Veja como solicitar exclusão na nossa <a href="{{ route('marketing.data-deletion') }}" class="text-m-blue hover:underline">página de Exclusão de Dados</a>.</p>
+                <p>Você pode solicitar a qualquer momento: confirmação de tratamento, acesso, correção, anonimização, portabilidade ou eliminação dos seus dados. Veja como solicitar exclusão na nossa <a href="{{ route('legal.data-deletion') }}" class="text-m-blue hover:underline">página de Exclusão de Dados</a>.</p>
             </section>
 
             <section>
@@ -73,4 +71,4 @@
         </div>
     </article>
 
-</x-layouts.marketing>
+</x-layouts.legal>
