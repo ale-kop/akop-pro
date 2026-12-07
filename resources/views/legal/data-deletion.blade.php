@@ -3,7 +3,8 @@
     <article class="mx-auto max-w-2xl px-6 py-16">
         <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-m-blue">Legal</div>
         <h1 class="mt-3 text-3xl font-bold tracking-[-0.02em] text-m-ink sm:text-4xl">Instruções de Exclusão de Dados</h1>
-        <p class="mt-2 text-sm text-m-muted">Última atualização: {{ now()->translatedFormat('d \d\e F \d\e Y') }}</p>
+        {{-- Written by hand: change it together with the text. --}}
+        <p class="mt-2 text-sm text-m-muted">Última atualização: 7 de dezembro de 2026</p>
 
         <div class="prose-akop mt-10 space-y-8 text-slate-600 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:tracking-[-0.01em] [&_h2]:text-m-ink [&_p]:mt-3 [&_p]:leading-relaxed [&_li]:leading-relaxed [&_ol]:mt-3 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5">
             <section>

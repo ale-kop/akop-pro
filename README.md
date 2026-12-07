@@ -5253,7 +5253,8 @@ somebody sent them, and three legal documents (`<x-layouts.legal>`):
 `/privacy-policy`, `/terms-of-use` and `/data-deletion`. Those three paths are
 registered in Meta's console for App Review, so they do not change
 (`PublicPagesTest`), and `<x-legal-links>` puts them in the footer of both
-layouts. There is no marketing site here: `/` sends a visitor to sign in and
+layouts. The "Última atualização" on each is written by hand and changes with
+its text. There is no marketing site here: `/` sends a visitor to sign in and
 somebody signed in to their own home.
 
 All authenticated pages use `<x-layouts.layout>`. The layout automatically provides:
