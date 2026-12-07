@@ -237,8 +237,8 @@ class PairSellerNumber
      * one customer's assistant channel going dark for another's, with nobody
      * told. {@see WhatsappNumberReassigned} for why it proceeds anyway.
      *
-     * Outside the transaction: a reporter that throws (Flare unreachable, say)
-     * must not roll back a pairing that has already succeeded.
+     * Outside the transaction: a reporter that throws (a log that cannot be
+     * written, say) must not roll back a pairing that has already succeeded.
      *
      * @param  Collection<int, User>  $released
      */

@@ -24,7 +24,7 @@ use Tests\TestCase;
  * Tenancy has one failure mode and it makes no noise: with no organization
  * entered, `app.organization_id` is empty, no policy matches, and every query
  * comes back with zero rows. A `find()` reads as "the row was deleted", an
- * `update()` reads as "saved", and neither the log nor Flare has anything in it.
+ * `update()` reads as "saved", and the log has nothing in it.
  *
  * The other tests exercise tenancy while testing something else. This class is
  * about the mechanism itself: that entering a tenant always leaves one behind
@@ -215,8 +215,7 @@ class TenancyContractTest extends TestCase
      * spends the production concession — "raising would turn a quiet bug into a
      * 500" — on a process with no customer at the far end, and pays for it
      * twice: the person at the prompt reads an empty collection as the state of
-     * the database, and Flare files the session as a product error. Flare
-     * 9251216 is that, twice in one command.
+     * the database, and the log files the session as a product error.
      */
     public function test_tinker_raises_even_in_production(): void
     {

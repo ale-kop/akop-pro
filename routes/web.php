@@ -118,8 +118,7 @@ Route::get('entrar/{code}', [JoinController::class, 'create'])
 // anybody holding it may open it, signed in or not, and opening it changes
 // nothing about who they are. The GET shows no words. The POST carries the
 // token in its body and never in its path, because a support visit records the
-// path of every non-GET request (GuardSupportSession) and Flare reports carry
-// the URL (CensorSignedUrls).
+// path of every non-GET request (GuardSupportSession).
 Route::get('conversa/{token}', [SharedConversationController::class, 'show'])
     ->where('token', '[A-Za-z0-9]{48}')
     ->middleware('throttle:30,1')

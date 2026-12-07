@@ -47,16 +47,6 @@
         <env name="DB_MIGRATIONS_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
-        <!-- A fake key, and deliberately not an empty one. The suite otherwise
-             inherits the real key from .env, which in this project is a
-             production key, and hundreds of these tests throw on purpose.
-             Nothing is transmitted from a test today — Flare defers sending to
-             a lifecycle stage a suite never reaches — but that is a property of
-             the package's internals rather than a decision anybody made.
-             Empty would be worse than fake: an empty key makes Flare skip
-             reporting entirely, which would disable the very wiring
-             ErrorReportingTest exists to check, and it would do it silently. -->
-        <env name="FLARE_KEY" value="phpunit-not-a-real-key"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

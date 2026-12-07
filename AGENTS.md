@@ -735,7 +735,7 @@ Three things back that up, and none of them replaces getting it right:
   `MissingTenantAction::forProcess()`: `Throw` outside production, so the
   `organization` global scope raises `MissingTenantException` instead of
   filtering nothing — and `Report` in production, where the exception goes to
-  Flare and the query is left to run. The split is by **audience**, not by
+  the log and the query is left to run. The split is by **audience**, not by
   environment, so `artisan tinker` raises in production too: a person is at the
   prompt, an empty collection is a wrong answer they will act on, and the
   concession `Report` makes — not turning a quiet bug into a 500 — has no
@@ -1550,7 +1550,7 @@ keeps it from queueing behind a model call. Long work on that lane defeats it.
 ### Nothing running in the background can report its own death
 
 A command that never starts and a worker that is not running both throw nothing,
-so Flare stays empty through either outage. `SchedulerPulse` and `QueuePulse`
+so the log stays empty through either outage. `SchedulerPulse` and `QueuePulse`
 (both `App\Support\Pulse`) close that with a clock neither process owns: each
 writes a beat, and `WatchBackgroundWork` reads both on ordinary web requests.
 

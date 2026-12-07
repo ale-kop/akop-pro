@@ -9,9 +9,8 @@ use Tests\TestCase;
 
 /**
  * A model's answer that cannot be used is refused loudly — and the refusal
- * never carries the answer, because an exception message is reported and the
- * answer is a reading of somebody's conversation. Error 9552426 put four of
- * them into Flare on 2026-11-03.
+ * never carries the answer, because an exception message is logged and the
+ * answer is a reading of somebody's conversation.
  *
  * The answers below are shaped like the real ones: an object the model broke
  * itself with unescaped quotes, and a prose refusal over an `[áudio]` it was

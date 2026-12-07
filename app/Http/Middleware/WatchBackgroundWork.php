@@ -41,7 +41,7 @@ class WatchBackgroundWork
         // Same rule as the usage meter's listeners: the watcher must never
         // break what it rides on. A monitoring check that 500s the salesperson's
         // dashboard has done more damage than the outage it was looking for.
-        // `rescue()` reports, so the failure still reaches Flare.
+        // `rescue()` reports, so the failure still reaches the log.
         //
         // One rescue around both, and not one each: what can throw in here is
         // the cache being unreachable, and that fails identically for the two.

@@ -187,7 +187,7 @@
                     </tr>
                     @if ($figures->unreadScans() > 0)
                         <tr>
-                            <td>Respostas que não puderam ser lidas<br><span class="quiet">recusa ou JSON inválido — detalhes no Flare</span></td>
+                            <td>Respostas que não puderam ser lidas<br><span class="quiet">recusa ou JSON inválido — detalhes no log</span></td>
                             <td class="n">{{ $figures->unreadScans() }}</td>
                         </tr>
                     @endif

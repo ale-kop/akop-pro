@@ -137,8 +137,8 @@ return [
     | The same alarm as the scheduler's, pointed at the other background
     | process — and needed for the same reason, which is worth restating
     | because the two look like one concern and fail apart. A job that *throws*
-    | reaches Flare; a worker that is not running throws nothing at all, so the
-    | error tracker stays as empty as it does on a good day.
+    | reaches the log; a worker that is not running throws nothing at all, so
+    | the log stays as empty as it does on a good day.
     |
     | What makes this one worse than a stopped cron is that the customer sees it
     | and still nobody is told: a conversation read stays `pending` forever, and the

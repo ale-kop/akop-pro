@@ -11,7 +11,7 @@ use RuntimeException;
  * success in the application. `app.organization_id` is empty, the policy matches
  * nothing, and the query comes back with zero rows: a `find()` returns null
  * (reads as "the row was deleted"), an `update()` matches nothing (reads as
- * "saved"), and neither the log nor Flare has anything in it.
+ * "saved"), and the log has nothing in it.
  *
  * So the exception exists to give that condition a stack trace outside
  * production, the same way `Model::preventLazyLoading()` does for a relation

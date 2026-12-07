@@ -19,7 +19,7 @@ enum MissingTenantAction
     /** No guard at all. */
     case Ignore;
 
-    /** Report to Flare and let the query run — it comes back empty, as it did before. */
+    /** Report it and let the query run — it comes back empty, as it did before. */
     case Report;
 
     /** Raise MissingTenantException. */
@@ -34,8 +34,7 @@ enum MissingTenantAction
      * empty collection is a wrong answer they will read as the state of the
      * database and act on, and a report goes to the one reader already looking
      * at the screen. The argument for `Report` — that raising turns a quiet bug
-     * into a 500 — has no customer here to spend it on. Flare 9251216 is one of
-     * those sessions, filed as a production error against nothing.
+     * into a 500 — has no customer here to spend it on.
      *
      * `runningConsoleCommand()` and not `runningInConsole()`: the scheduler and
      * the queue worker are console too, and there somebody *is* waiting on the
