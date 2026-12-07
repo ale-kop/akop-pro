@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Actions\WhatsApp\RecordAssistantEvent;
 use App\Actions\WhatsApp\RecordWhatsAppEvent;
+use App\Support\WhatsApp\SenderData;
 use App\Support\WithoutTenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -119,7 +120,7 @@ class ProcessWhatsAppWebhook implements ShouldQueue
         // `filled()` is not defensive noise: with the config unset, a blank id
         // would equal a blank entry id and quietly route real customer
         // conversations into the assistant.
-        [$ours, $theirs] = collect($this->payload['entry'] ?? [])
+        [$ours, $theirs] = collect(SenderData::withoutNulBytes($this->payload['entry'] ?? []))
             ->partition(fn (array $entry) => filled($assistantWaba) && ($entry['id'] ?? null) === $assistantWaba);
 
         return [$ours->values(), $theirs->values()];

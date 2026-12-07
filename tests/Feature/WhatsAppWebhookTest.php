@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\WhatsApp\RecordAssistantEvent;
 use App\Actions\WhatsApp\RecordWhatsAppEvent;
 use App\Enums\InteractionType;
 use App\Jobs\AnalyzeConversationHistory;
@@ -15,8 +16,11 @@ use App\Models\User;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappNumber;
 use App\Support\Tenancy;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\RefreshesTenantDatabase;
 use Tests\TestCase;
 
@@ -108,6 +112,80 @@ class WhatsAppWebhookTest extends TestCase
         // With several salespeople in the organization, the timeline has to say
         // whose conversation it is: the owner of the WABA that received it.
         $this->assertSame($account->user_id, $interaction->user_id);
+    }
+
+    /**
+     * The sender's phone chooses these values. PostgreSQL refuses a NUL in the
+     * file name and cuts a text at one, and Meta never sends the payload again.
+     */
+    public function test_a_nul_byte_costs_neither_the_message_nor_the_ones_after_it(): void
+    {
+        $account = $this->account();
+
+        $this->process($this->batch([
+            ['type' => 'document', 'document' => ['id' => 'MEDIA', 'filename' => "contra\0to.pdf", 'mime_type' => 'application/pdf']],
+            ['type' => 'text', 'text' => ['body' => "Bom\0 dia"]],
+            ['type' => 'text', 'text' => ['body' => 'Tem desconto?']],
+        ], name: "Ma\0ria"));
+
+        Tenancy::useId($account->organization_id);
+
+        $this->assertSame(['contrato.pdf', 'Bom dia', 'Tem desconto?'], Interaction::orderBy('id')->pluck('content')->all());
+        $this->assertSame('Maria', Customer::orderBy('id')->first()->name);
+    }
+
+    public function test_a_name_longer_than_the_column_is_cut(): void
+    {
+        $account = $this->account();
+
+        $this->process($this->batch([['type' => 'text', 'text' => ['body' => 'Oi']]], name: str_repeat('ã', 300)));
+
+        Tenancy::useId($account->organization_id);
+
+        $this->assertSame(str_repeat('ã', 255), Customer::sole()->name);
+        $this->assertSame('Oi', Interaction::sole()->content);
+    }
+
+    /**
+     * Whatever else PostgreSQL refuses: that message is lost and reported, with
+     * none of its words, and the next customer's is written.
+     */
+    public function test_a_message_the_database_refuses_does_not_take_the_others(): void
+    {
+        Exceptions::fake();
+
+        $account = $this->account();
+
+        $this->process($this->batch([
+            ['type' => 'text', 'text' => ['body' => 'palavras do cliente'], 'timestamp' => '99999999999999'],
+            ['type' => 'text', 'text' => ['body' => 'Tem desconto?']],
+        ]));
+
+        Tenancy::useId($account->organization_id);
+
+        $this->assertSame(['Tem desconto?'], Interaction::pluck('content')->all());
+        Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), "WhatsApp account {$account->id}")
+            && ! str_contains($e->getMessage(), 'palavras'));
+    }
+
+    /**
+     * A database that is down says nothing about the message: the job has to
+     * fail, or its retry would never happen.
+     */
+    public function test_any_other_database_error_still_fails_the_job(): void
+    {
+        $this->account();
+
+        Interaction::creating(fn () => throw new QueryException('pgsql', 'insert', [], new RuntimeException('connection lost')));
+
+        $this->expectException(QueryException::class);
+
+        try {
+            $this->process($this->batch([['type' => 'text', 'text' => ['body' => 'Oi']]]));
+        } finally {
+            Interaction::flushEventListeners();
+            Interaction::clearBootedModels();
+        }
     }
 
     /**
@@ -996,6 +1074,32 @@ class WhatsAppWebhookTest extends TestCase
 
         $this->assertModelExists(Customer::firstWhere('whatsapp_number', '5520988880001'));
         $this->assertSame(1, Interaction::count());
+    }
+
+    private function process(array $payload): void
+    {
+        (new ProcessWhatsAppWebhook($payload))->handle(app(RecordWhatsAppEvent::class), app(RecordAssistantEvent::class));
+    }
+
+    /**
+     * Several messages in one delivery, each from a different customer.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     */
+    private function batch(array $messages, string $name = 'Maria Souza'): array
+    {
+        $payload = $this->messagePayload();
+        $value = &$payload['entry'][0]['changes'][0]['value'];
+        $value['contacts'] = [];
+        $value['messages'] = [];
+
+        foreach ($messages as $i => $message) {
+            $from = '552098888100'.$i;
+            $value['contacts'][] = ['wa_id' => $from, 'profile' => ['name' => $name]];
+            $value['messages'][] = ['id' => "wamid.{$i}", 'from' => $from, 'timestamp' => '1750000000', ...$message];
+        }
+
+        return $payload;
     }
 
     /**

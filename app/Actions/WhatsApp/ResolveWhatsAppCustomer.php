@@ -11,6 +11,7 @@ use App\Support\WhatsApp\PhoneNumber;
 use App\Support\WhatsApp\ReservedNumbers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * The counterpart of a WhatsApp conversation, as a Customer — unless the
@@ -40,12 +41,17 @@ use Illuminate\Support\Facades\Log;
  */
 class ResolveWhatsAppCustomer
 {
+    private const NAME_LENGTH = 255;
+
     /**
      * @param  ?int  $ownerId  the person whose channel heard this conversation — null when nobody definite did
      * @param  callable(): ?int  $sellerId  who a customer created here belongs to; asked only when one is created
      */
     public function handle(string $phone, ?string $name, ?int $ownerId, callable $sellerId): ?Customer
     {
+        // The other phone chose it, and the column takes no more.
+        $name = $name === null ? null : Str::substr($name, 0, self::NAME_LENGTH);
+
         $reserved = ReservedNumbers::matching($phone);
 
         if ($reserved === ReservedNumber::Assistant) {

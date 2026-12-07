@@ -836,6 +836,14 @@ an `Interaction` and there is nothing left to redeliver. Its `failed()` logs
 `critical` with the WABA ids, because the `failed_jobs` row that holds the
 payload has a shelf life (see [Pruning](#pruning)).
 
+So what the sender's phone chose never fails it. NUL bytes are removed from the
+payload (PostgreSQL refuses a whole row over one in a file name), a profile name is
+cut at the column's 255 characters, and each message is written on its own: one the
+database still refuses for a value in it (SQLSTATE class 22) is reported without its
+words, and the messages beside it are kept. `SenderData` holds both rules, for this
+webhook and for the direct connection. Any other database error still fails the job,
+which is what gets it retried.
+
 ---
 
 ## Logs
