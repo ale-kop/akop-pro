@@ -455,18 +455,15 @@ return [
     |
     */
 
-    // The AKOP_LINKED_* names are read as a fallback for one release, so a
-    // server whose .env still carries them keeps its sessions through the
-    // rename (README, "Deploying", the note on the direct connection).
     'direct' => [
-        'enabled' => (bool) env('AKOP_DIRECT_ENABLED', env('AKOP_LINKED_ENABLED', false)),
-        'control_url' => env('AKOP_DIRECT_CONTROL_URL', env('AKOP_LINKED_CONTROL_URL', 'http://127.0.0.1:18450')),
-        'control_key' => env('AKOP_DIRECT_CONTROL_KEY', env('AKOP_LINKED_CONTROL_KEY')),
+        'enabled' => (bool) env('AKOP_DIRECT_ENABLED', false),
+        'control_url' => env('AKOP_DIRECT_CONTROL_URL', 'http://127.0.0.1:18450'),
+        'control_key' => env('AKOP_DIRECT_CONTROL_KEY'),
 
         // `LinkedDevicePulse`: beaten by `direct:drain` on every pass the
         // sidecar answers, so one silence covers both processes. Watched only
         // where the channel is on, and never in local or testing.
-        'watch' => env('AKOP_DIRECT_WATCH', env('AKOP_LINKED_WATCH', ! in_array(env('APP_ENV'), ['local', 'testing'], true))),
+        'watch' => env('AKOP_DIRECT_WATCH', ! in_array(env('APP_ENV'), ['local', 'testing'], true)),
         'stale_after_minutes' => 5,
         'realert_after_hours' => 24,
         'drain_every_seconds' => 10,

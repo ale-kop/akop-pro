@@ -185,15 +185,6 @@ environment: `ENVOY_HOST`, `ENVOY_APP_DIR`, and for the direct connection
 `www-data`). `envoy run deploy` ships the application; `--direct` also updates
 the sidecar.
 
-**Renaming a server from the linked-device names.** The direct connection was
-called "AKOP ZAP" and configured as `AKOP_LINKED_*`. For one release both
-sides still read the old names: Laravel falls back to `AKOP_LINKED_*` in
-`config/akop.php`, the sidecar to `AKOP_LINKED_*` in `src/service/main.js`, and
-the `linked:*` commands are aliases of `direct:*`. Switch the `.env`, the
-supervisor confs (programs `akop-pro-direct` and `akop-pro-direct-drain`) and
-`--linked` to `--direct` in the same deploy; the next release drops the old
-names.
-
 ## PostgreSQL setup (deployment)
 
 The app uses Row Level Security (RLS) for tenant isolation, and **three things

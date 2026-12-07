@@ -13,9 +13,6 @@ use Illuminate\Console\Command;
  */
 class LinkedDeviceUnlink extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:unlink'];
-
     protected $signature = 'direct:unlink {user : The id of the seller whose device is removed}';
 
     protected $description = 'Removes a seller’s direct-connection device from their phone';

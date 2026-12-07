@@ -35,9 +35,6 @@ use Illuminate\Support\Facades\Log;
  */
 class LinkedDeviceDrain extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:drain'];
-
     protected $signature = 'direct:drain
                             {--once : One pass, then exit}
                             {--max-time=3600 : Seconds before exiting for supervisor to restart}';

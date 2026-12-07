@@ -19,9 +19,6 @@ use Illuminate\Console\Command;
  */
 class LinkedDeviceResumeFleet extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:resume-fleet'];
-
     protected $signature = 'direct:resume-fleet';
 
     protected $description = 'Clears a direct-connection fleet stop';

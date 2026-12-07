@@ -19,9 +19,6 @@ use Illuminate\Support\Facades\DB;
  */
 class LinkedDeviceStatus extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:status'];
-
     protected $signature = 'direct:status';
 
     protected $description = 'Syncs live direct-connection devices with the sidecar and prints the fleet';
