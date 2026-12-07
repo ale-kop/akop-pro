@@ -1,5 +1,28 @@
 # akop-pro — Agent Guidelines
 
+## No personal data in this repository
+
+**The repository is public, and so is its history.** Nothing about a real person
+goes into it: code, comments, tests, fixtures, seeders, specs, this file, the
+README, branch names, commit messages, PRs or issues (owner, 2026-12-07). A later
+commit that removes it does not undo it; the old one is still there to read.
+
+- **What counts:** names, phone numbers, e-mails, documents, addresses, companies
+  that are customers, anything said in a real conversation, and anything about
+  health, family or money. The owner's and the team's own data too. The one
+  exception is the project's published contact addresses.
+- **Invent the example; do not adapt a real one.** A bug found on a real customer
+  is described by its shape ("a name asked with a question mark"), never by that
+  customer's name, id or words. Measurements from production go in as counts.
+- **Invented data cannot reach anybody.** A new Brazilian phone uses area code
+  20, which does not exist (`5520988880001`), and an e-mail or a site uses
+  `.example`.
+- **Server paths, hosts, ports and incident details stay out as well.** Notes
+  that need any of this belong in the owner's private repository.
+- **Read the whole diff for it before every commit.** gitleaks finds secrets, not
+  people. If something did get pushed, stop and tell the owner at once: it takes
+  rewriting the history, which is their decision.
+
 ## Language
 
 **Code and documentation are written in English.** Comments, docblocks,

@@ -10,4 +10,6 @@
   `./vendor/bin/pint --test`. CI runs the same.
 - Code and documentation are in English; everything the user reads is in
   Brazilian Portuguese.
+- **No personal data, anywhere**: invent every name, number and message in code,
+  tests, specs, commits and issues. The history is public too.
 - Security problems go by e-mail, never to an issue: see [`SECURITY.md`](SECURITY.md).
