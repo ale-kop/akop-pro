@@ -46,6 +46,10 @@
         <env name="DB_URL" value=""/>
         <env name="DB_MIGRATIONS_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- A developer's .env carries a live token, and under the sync queue a
+             test that forgets to fake a send would message somebody for real. -->
+        <env name="WHATSAPP_ACCESS_TOKEN" value=""/>
+        <env name="WHATSAPP_ASSISTANT_ACCESS_TOKEN" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

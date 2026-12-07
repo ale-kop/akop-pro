@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
@@ -12,6 +13,14 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        /*
+         * No test reaches the network. The queue is `sync` here, so a job a test
+         * never thought about runs for real, with whatever credentials the
+         * developer's `.env` holds: a notice added to unpairing was delivered to
+         * a person that way, from tests that only looked at the database.
+         */
+        Http::preventStrayRequests();
 
         /*
          * `/customers/{id}` is the customer list with that customer's panel

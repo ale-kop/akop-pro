@@ -27,12 +27,17 @@ class AnnounceHandsetChange
 {
     public function handle(User $user, string $previousNumber): void
     {
-        rescue(fn () => SendAccessNotice::dispatch(
-            $user->organization_id,
-            $user->getKey(),
-            SendAccessNotice::HANDSET_CHANGED,
-            to: $previousNumber,
-        ));
+        // A block and not an arrow function: `dispatch()` returns an object that
+        // dispatches when it is destroyed, and returned from the closure that
+        // would happen outside the `rescue()`.
+        rescue(function () use ($user, $previousNumber) {
+            SendAccessNotice::dispatch(
+                $user->organization_id,
+                $user->getKey(),
+                SendAccessNotice::HANDSET_CHANGED,
+                to: $previousNumber,
+            );
+        });
 
         if ($user->mailableAddress() === null) {
             return;

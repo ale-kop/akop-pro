@@ -1764,6 +1764,13 @@ Proposal::factory()->analyzed()->forUser($user)->create();
   `['*' => …]` installed in a concern's setup can never be overridden by a test, and the test passes
   against the wrong response rather than failing.
 
+**No test reaches the network**: `TestCase` calls `Http::preventStrayRequests()`, and
+`phpunit.xml` blanks the WhatsApp tokens. The queue is `sync` in tests, so a job added to an
+action runs inside every old test of that action, with the credentials of the developer's `.env`.
+Never turn either off; fake the answer. `rescue(fn () => Job::dispatch(…))` protects nothing, by
+the way: the dispatch happens when the returned object is destroyed, outside the `rescue()`. Use a
+block closure that returns nothing.
+
 **`Http::fake()` accumulates — a second call does not replace the first.** Stubs are appended and
 the *first* one that matches wins, so a class whose `setUp()` fakes `['*' => …]` silently ignores
 every per-test override. The test still passes, against the wrong response: a test named "a refused
