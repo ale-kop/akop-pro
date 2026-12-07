@@ -422,8 +422,11 @@ Route::middleware('auth')->group(function () {
     // Two segments, so it does not compete with the catch-all below — but it is
     // declared first anyway, like everything else that lives under a free
     // segment.
+    // `password-check` is one counter across every route that takes the current
+    // password, so an open session cannot guess it through another of them.
     Route::patch('{user}/password', [ProfileController::class, 'updatePassword'])
         ->whereNumber('user')
+        ->middleware('throttle:5,1,password-check')
         ->name('profile.password.update');
 
     // The account's e-mail changes through a code mailed to the new address —
@@ -456,6 +459,7 @@ Route::middleware('auth')->group(function () {
     // while a code is outstanding.
     Route::post('{user}/whatsapp/pairing', [ProfileController::class, 'storeWhatsappPairing'])
         ->whereNumber('user')
+        ->middleware('throttle:5,1,password-check')
         ->name('profile.whatsapp.pairing.store');
     Route::get('{user}/whatsapp', [ProfileController::class, 'whatsappChannel'])
         ->whereNumber('user')
@@ -472,9 +476,11 @@ Route::middleware('auth')->group(function () {
     // a step to signing in and nothing to the bill.
     Route::patch('{user}/whatsapp/two-factor', [ProfileController::class, 'updateWhatsappTwoFactor'])
         ->whereNumber('user')
+        ->middleware('throttle:5,1,password-check')
         ->name('profile.whatsapp.two-factor.update');
     Route::delete('{user}/whatsapp', [ProfileController::class, 'destroyWhatsappPairing'])
         ->whereNumber('user')
+        ->middleware('throttle:5,1,password-check')
         ->name('profile.whatsapp.destroy');
 
     // The direct connection, the linked-device channel: the seller pairs their own handset

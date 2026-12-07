@@ -1417,6 +1417,25 @@ Recovery answers the same thing whether the account exists or not
 happens to an address that exists. A differing status or message is account
 enumeration.
 
+### Changing the handset takes more than a session or a code
+
+Whoever holds the handset holds the account. Keep all three:
+
+- **Disconnecting it, issuing a pairing code and turning the hardened mode off
+  take the current password** when the account has one
+  (`ConfirmsCurrentPassword`). A new request that weakens how an account is
+  signed into uses the trait, and its route joins `throttle:5,1,password-check`:
+  one counter, or each route is five more guesses a minute.
+- **`PAREAR` never takes a number from another live account by itself.** The
+  handset is asked and `TRANSFERIR` answers (`TransferSellerNumber`). `claim()`
+  does take it, so it runs only after the webhook has checked or the handset
+  has answered.
+- **The number let go of is told** (`AnnounceHandsetChange`), after the commit.
+  It is the one `SendAccessNotice` sent to a number that is not the account's,
+  so its text names no account.
+
+`HandsetTakeoverTest` holds them.
+
 ### Signing in from the handset is the default, and it gives something up
 
 "Entrar com WhatsApp" (`ChallengeWhatsappLogin::open()`) opens a code that names

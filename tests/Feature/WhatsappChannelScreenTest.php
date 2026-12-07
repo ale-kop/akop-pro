@@ -38,7 +38,7 @@ class WhatsappChannelScreenTest extends TestCase
         $user = $this->seller();
 
         $response = $this->actingAs($user)
-            ->postJson(route('profile.whatsapp.pairing.store', $user));
+            ->postJson(route('profile.whatsapp.pairing.store', $user), ['current_password' => 'password']);
 
         // The home's setup card is where the code is asked for and shown.
         $response->assertOk()
@@ -78,7 +78,7 @@ class WhatsappChannelScreenTest extends TestCase
         $user = $this->seller();
 
         $this->actingAs($user)
-            ->postJson(route('profile.whatsapp.pairing.store', $user))
+            ->postJson(route('profile.whatsapp.pairing.store', $user), ['current_password' => 'password'])
             ->assertNotFound();
 
         $this->assertNull($user->fresh()->whatsapp_pairing_code);
@@ -182,7 +182,7 @@ class WhatsappChannelScreenTest extends TestCase
         $user = $this->pairedSeller();
 
         $this->actingAs($user)
-            ->deleteJson(route('profile.whatsapp.destroy', $user))
+            ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
             ->assertOk()
             ->assertJsonPath('updatableSlots.0.id', WhatsappChannel::SLOT_ID);
 
@@ -237,7 +237,7 @@ class WhatsappChannelScreenTest extends TestCase
         $this->assertTrue($user->fresh()->hasPassword());
 
         $this->actingAs($user->fresh())
-            ->deleteJson(route('profile.whatsapp.destroy', $user))
+            ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
             ->assertOk();
     }
 
@@ -251,7 +251,7 @@ class WhatsappChannelScreenTest extends TestCase
         $user = $this->pairedSeller();
 
         $slots = $this->actingAs($user)
-            ->deleteJson(route('profile.whatsapp.destroy', $user))
+            ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
             ->assertOk()
             ->json('updatableSlots');
 

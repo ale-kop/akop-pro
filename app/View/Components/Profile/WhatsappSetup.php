@@ -92,9 +92,7 @@ class WhatsappSetup extends Component
         $organization = Tenancy::current()?->loadMissing('historyImportDecidedBy');
 
         $phoneDone = $this->user->hasVerifiedWhatsapp();
-        $awaitingCode = ! $phoneDone
-            && filled($this->user->whatsapp_pairing_code)
-            && $this->user->whatsapp_pairing_expires_at?->isFuture();
+        $awaitingCode = ! $phoneDone && PairSellerNumber::hasLiveCode($this->user);
         $pairingMessage = $awaitingCode ? PairSellerNumber::KEYWORD.' '.$this->user->whatsapp_pairing_code : null;
         $pairingUrl = $awaitingCode ? 'https://wa.me/'.$assistantNumber.'?text='.rawurlencode($pairingMessage) : null;
 

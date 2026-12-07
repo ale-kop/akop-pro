@@ -2069,9 +2069,9 @@ Four things carry it:
 - **Unpairing turns it off in effect.** `wantsWhatsappTwoFactor()` requires a
   verified number, so a factor cannot outlive the handset able to answer it — that
   would be a lockout with no way out but support. It is not a way around anything
-  either: unpairing is done from the profile, which is behind a session, which is
-  behind this check. Arming it without a paired handset is refused for the mirror
-  reason.
+  either: unpairing takes the password, and so does turning the mode off (see
+  [Changing the handset](#changing-the-handset-takes-more-than-a-session)). Arming
+  it without a paired handset is refused for the mirror reason.
 - **Unpairing is refused when the handset is the only way in.** An account with no
   password and no confirmed address (`User::hasWayInWithoutHandset()`) would be
   left with a login nobody can finish, and `ENTRAR` over WhatsApp creates a new
@@ -2098,13 +2098,41 @@ the tab (`visibilitychange`) asks at once rather than at the next tick.
 
 ---
 
+### Changing the handset takes more than a session
+
+Whoever holds the handset holds the account, so an unlocked computer must not be
+enough to change it. Three requests take the current password when the account has
+one (`App\Http\Requests\Concerns\ConfirmsCurrentPassword`):
+
+| Request | Route | Asked |
+|---|---|---|
+| Disconnect the number | `profile.whatsapp.destroy` | always |
+| Issue a pairing code | `profile.whatsapp.pairing.store` | unless a live code is already on screen — whoever is there can use that one |
+| Turn the hardened mode off | `profile.whatsapp.two-factor.update` | off only; turning it on takes nothing away |
+
+They share one counter with the password change (`throttle:5,1,password-check`).
+Limited one by one, each route would be five more guesses a minute.
+
+**The handset let go of is told** (`AnnounceHandsetChange`), on a replacement and on
+a disconnection, in two ways because neither is enough alone:
+
+- a WhatsApp message to the **old** number (`SendAccessNotice` with `to`). It is
+  free-form text, so Meta delivers it only if that number wrote to AKOP Pro in the
+  last 24 hours;
+- a mail to the verified address (`HandsetChanged`), when there is one.
+
+An account with no password has nothing to be asked for, so for it the notice is the
+whole answer. With no verified address either, and the 24h window closed, nothing
+reaches the owner. Closing that takes an approved UTILITY template, which does not
+exist.
+
 ### Losing the handset
 
 The handset is the identity, so losing it is the case the rest of this section
 has to answer. There are three situations:
 
-1. **With a live session:** pair the new handset (`PAREAR` from it). That
-   moves the number, revokes every session (the change of handset is a trigger)
+1. **With a live session:** pair the new handset (`PAREAR` from it), with the
+   password if the account has one. That moves the number, revokes every session (the change of handset is a trigger)
    and releases the lines the person owned.
 2. **No session, a verified address:** the ordinary password reset. *Esqueci a
    senha* mails the link to a verified address whether or not the account ever
@@ -3607,6 +3635,27 @@ unique. The tenant-less lookup that finds the sender works only because `users`
 sits outside RLS (see [`organizations` is under RLS; `users` is
 not](#organizations-is-under-rls-users-is-not)).
 
+**A number that already signs in to another account is asked first**
+(`TransferSellerNumber`). The code says which account wants the number and the
+message says who holds the handset; neither says the sender knows what the code does.
+Somebody persuaded to forward "PAREAR ABC234" would hand their number to whoever made
+the code and, inside one organization, the business line on it, whose owner reads what
+arrives there.
+
+```
+"PAREAR <código>"   from a number with no account        → claim(), welcome
+                    from the code's own account          → claim(), welcome
+                    from another account's handset       → question naming both accounts
+"TRANSFERIR"        within 10 minutes, code still live   → claim(), welcome
+                    nothing asked                        → ordinary text
+```
+
+The word names the act because "confirmar" already confirms a draft. The code is read
+again at `TRANSFERIR`, so one replaced or expired meanwhile moves nothing. The names in
+the question are cut to one short unformatted line: the other account's owner wrote
+them, and they are read in a message from AKOP Pro. A handset may ask five times an
+hour, and may send ten codes in ten minutes before it is ignored.
+
 `parar` turns the notices off without unpairing (`users.whatsapp_notices`), and
 `avisos` turns them back on. A mute that cost the pairing would be replaced by
 blocking the number, which Meta counts against the quality rating of every
@@ -4782,6 +4831,8 @@ POST /whatsapp/webhook                           whatsapp.webhook.receive
    ├─ entry.id is a customer's WABA  → RecordWhatsAppEvent   (opens a Customer)
    └─ entry.id is AKOP Pro's WABA    → RecordAssistantEvent
         ├─ "PAREAR <código>"  → PairSellerNumber::claim()    (fills users.whatsapp_number)
+        │                        or TransferSellerNumber::ask() when the number has another account
+        ├─ "TRANSFERIR"       → TransferSellerNumber::handle(), only while that question is open
         └─ otherwise          → AssistantMessage(direction: in, status: pending)
                                  ├─ audio → TranscribeAssistantAudio  (queued, 180s)
                                  │           └─ transcript → content, then ↓
