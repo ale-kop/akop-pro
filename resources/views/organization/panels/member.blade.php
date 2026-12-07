@@ -13,10 +13,10 @@
             <x-forms.input name="name" value="{{ $member->name }}" />
         </x-forms.field>
 
-        {{-- An address typed here is not one the member proved: changing it
-             leaves it unconfirmed, receiving nothing, until they confirm it in
-             their own account (UpdateMember). Said before the save, not after. --}}
-        <x-forms.field label="E-mail (opcional)" :hint="$member->mailableAddress() ? 'Se você trocar, o novo e-mail fica sem confirmação até a pessoa confirmar na conta dela.' : null">
+        {{-- An address typed here is not one the member proved: it gets a code,
+             and the account changes when they answer it (UpdateMember). Said
+             before the save, not after. --}}
+        <x-forms.field label="E-mail (opcional)" hint="Um e-mail novo recebe um código e só vale depois que a pessoa digitar esse código na conta dela.">
             <x-forms.input type="email" name="email" icon="envelope" value="{{ $member->email }}" />
         </x-forms.field>
 

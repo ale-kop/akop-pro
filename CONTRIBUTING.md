@@ -12,4 +12,4 @@
   Brazilian Portuguese.
 - **No personal data, anywhere**: invent every name, number and message in code,
   tests, specs, commits and issues. The history is public too.
-- Security problems go by e-mail, never to an issue: see [`SECURITY.md`](SECURITY.md).
+- Security problems are reported in private, never in an issue: see [`SECURITY.md`](SECURITY.md).

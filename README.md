@@ -896,10 +896,13 @@ while today's new one does not.
 That `chown` exists because root-owned files under `storage/` and
 `bootstrap/cache/` *are* a real problem for php-fpm and the workers, which run
 as www-data and cannot rewrite them. The deploy creates none: the SSH
-session is root, so `Envoy.blade.php` runs every artisan call as
-`sudo -u www-data php artisan …` and hands `storage` and `bootstrap/cache`
-back to www-data right after `composer install` (whose `package:discover`
-writes the package manifest as root). The daily `chown` stays as a net, not
+session is root, so `Envoy.blade.php` runs every artisan call, `composer
+install`, `npm ci` and the build as www-data, after handing it the folders they
+write (`vendor`, `node_modules`, `public/build`, `storage`, `bootstrap/cache`).
+Composer and npm are there for a second reason: they run code that came from the
+registries, and as root one bad package would own the machine. The app's folder
+itself has to be www-data's, since `npm ci` removes `node_modules` and makes it
+again. The daily `chown` stays as a net, not
 as the fix. The same reason puts the scheduler's crontab entry in
 **www-data's** crontab and not root's, and makes `sudo -u www-data php artisan …`
 the way to run a command by hand on that machine.
@@ -1540,7 +1543,7 @@ POST  /{user}/email/confirmation    profile.email.confirm   (self only)
                                           address the account just left
 ```
 
-Four things hold it up:
+Five things hold it up:
 
 - **`email` never changes before the code comes back.** It is what signs in with a
   password and what recovery mails, so a typo written there would take both at
@@ -1549,8 +1552,12 @@ Four things hold it up:
   for it. An administrator who types their own address onto a member receives
   the code and still cannot use it, which is what keeps "edit a colleague's
   e-mail, then *esqueci a senha*" from being an administrator choosing somebody
-  else's password. `UpdateMember` leaves an address it changes unverified for the
-  same reason.
+  else's password. An address typed on the team screen goes through the same
+  code (`UpdateMember` → `VerifyEmailAddress::request()`).
+- **Asking never says whether an address is taken.** Neither form checks, so
+  nobody signed in can find out who else has an account; `confirm()` says it, to
+  whoever proved they read that inbox. The reset page answers a bad token and an
+  unknown address with the same sentence, as `ForgotPasswordController` does.
 - **Opening the signed password link verifies the address it was mailed to**
   (`InvitationController::store()` → `markConfirmed()`), so an invitation or a
   WhatsApp sign-up needs no code.
@@ -5285,12 +5292,22 @@ Four middleware are appended to the `web` group there, in this order:
 | `SetCurrentOrganization` | resolves the tenant; also `prependToPriorityList`ed **before** `SubstituteBindings`, or every bound route under RLS would 404 |
 | `PreventJsonResponseCaching` | filter/search URLs serve HTML or JSON from the same address; without it, Back can render raw JSON |
 | `AuthenticateWebSession` | drops sessions holding a stale password hash — what makes a password change log out the other browsers |
-| `SetReferrerPolicy` | some URLs are credentials (signed invitations, reset tokens) and the pages import third-party fonts |
+| `SetSecurityHeaders` | the content security policy, no framing, and the referrer policy |
 
-`SetReferrerPolicy` cannot reach a response the Kernel renders after an exception
+**No view carries JavaScript.** The policy runs script from the Vite build and
+from Meta's SDK (the window that renews a Coexistence line) and nowhere else, so
+an inline `<script>` or an `onclick=` does nothing in the browser;
+`SecurityHeadersTest` refuses one. A page that needs its own script gets a Vite
+entry (`resources/js/kit.js`). Inline styles are allowed. **A new outside origin
+— a font, an image host, an SDK — has to be added to the middleware**, and until
+it is the only symptom is a line in the browser's console. The referrer policy is
+there because some URLs are credentials (signed links, reset tokens) and the
+pages import third-party fonts.
+
+`SetSecurityHeaders` cannot reach a response the Kernel renders after an exception
 unwinds past it. That is a smaller set than it sounds — exceptions raised inside
 the routing pipeline are converted there and still flow back through the
-middleware, so a 403 from a policy and a 422 from a FormRequest keep the header.
+middleware, so a 403 from a policy and a 422 from a FormRequest keep the headers.
 What escapes is `AuthenticationException`, and so the guest redirect; the
 `Exceptions::respond()` hook stamps those.
 

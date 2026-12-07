@@ -300,6 +300,28 @@ class SupportModeTest extends TestCase
         $this->assertFalse(SupportSession::isActive());
     }
 
+    /**
+     * Signing out is the other way to leave, and it is recorded as leaving:
+     * the visit's last line is otherwise whatever was looked at before it.
+     */
+    public function test_signing_out_works_while_read_only_and_ends_the_visit_on_record(): void
+    {
+        $customer = $this->customerOrganization();
+
+        $this->actingAs($this->superadmin());
+        $this->enter($customer);
+
+        $this->delete(route('login.destroy'))->assertRedirect(route('login.create'));
+
+        $this->assertGuest();
+        $this->assertFalse(SupportSession::isActive());
+
+        $last = SuperadminAuditLog::latest('id')->first();
+        $this->assertSame(SupportAction::Exit, $last->action);
+        $this->assertSame($customer->id, $last->organization_id);
+        $this->assertSame(0, SuperadminAuditLog::where('action', SupportAction::Refused)->count());
+    }
+
     // -------------------------------------------------------------- the fuses
 
     /**

@@ -422,23 +422,7 @@
     </section>
 
     @pushOnce('scripts')
-        <script>
-            // demo do estado de loading — mostra o spinner por 1.5s
-            document.addEventListener('click', (e) => {
-                const btn = e.target.closest('[data-ak-demo-spin]')
-                if (!btn) return
-                const label = btn.querySelector('[data-label]')
-                const spinner = btn.querySelector('[data-spinner]')
-                btn.disabled = true
-                label.classList.add('opacity-0')
-                spinner.classList.remove('opacity-0')
-                setTimeout(() => {
-                    btn.disabled = false
-                    label.classList.remove('opacity-0')
-                    spinner.classList.add('opacity-0')
-                }, 1500)
-            })
-        </script>
+        @vite('resources/js/kit.js')
     @endPushOnce
     {{-- 09 · MENU SUSPENSO --}}
     <section class="mt-10">

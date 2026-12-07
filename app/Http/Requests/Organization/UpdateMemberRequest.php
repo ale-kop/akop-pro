@@ -17,14 +17,10 @@ class UpdateMemberRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             // Optional: a member who joined from the handset has none, and
             // saving their name or role must not require inventing one.
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')
-                    ->ignore($this->route('member'))
-                    ->whereNull('deleted_at'),
-            ],
+            //
+            // No `unique`, for the reason `UpdateEmailRequest` gives: the
+            // address only reaches the account through a code mailed to it.
+            'email' => ['nullable', 'email', 'max:255'],
             'role' => ['required', Rule::enum(UserRole::class)],
         ];
     }

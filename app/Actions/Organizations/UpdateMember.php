@@ -2,6 +2,7 @@
 
 namespace App\Actions\Organizations;
 
+use App\Actions\Auth\VerifyEmailAddress;
 use App\Enums\UserRole;
 use App\Mail\EmailAddressChanged;
 use App\Models\User;
@@ -9,56 +10,79 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Updates a team member's name, e-mail and role.
+ * Updates a team member's name and role, and asks for a new e-mail.
  *
- * An address an administrator types is not one the member proved, so changing
- * it leaves the account with an **unverified** address: it receives nothing,
- * recovery included (`User::mailableAddress()`), until the member confirms it
- * from their own account. Without that, editing a colleague's e-mail and then
- * asking for "esqueci a senha" would be an administrator choosing somebody
- * else's password — the one thing nobody but the owner may do.
+ * An address an administrator types is not one the member proved, so it goes
+ * through the same code a change from the profile does: mailed to the address,
+ * answered only from inside the member's own account (`VerifyEmailAddress`).
+ * Until then the account keeps the address it had. Writing it straight away
+ * would let an administrator point a colleague's account at their own inbox —
+ * and refusing the ones already in use, which a direct write has to do, would
+ * tell any administrator who has an account here.
+ *
+ * Taking the address away needs no proof and happens at once.
  */
 class UpdateMember
 {
+    public function __construct(
+        private readonly VerifyEmailAddress $verifyEmail,
+    ) {}
+
     /**
-     * @param  array{name: string, email: string, role: string}  $data
+     * @param  array{name: string, email: ?string, role: string}  $data
+     * @return string|null the new address a code was mailed to, if any
      */
-    public function handle(User $member, array $data): User
+    public function handle(User $member, array $data): ?string
     {
         $this->guardAgainstLastAdmin($member, $data['role']);
 
-        $previous = $member->mailableAddress();
-
-        $member->fill([
+        $member->update([
             'name' => $data['name'],
-            'email' => $data['email'],
             'role' => $data['role'],
         ]);
 
-        if ($member->isDirty('email')) {
-            $member->forceFill([
-                'email_verified_at' => null,
-                'pending_email' => null,
-                'email_confirmation_code' => null,
-                'email_confirmation_expires_at' => null,
-            ]);
+        $address = $data['email'] ?? null;
+
+        if ($address === $member->email) {
+            return null;
         }
 
-        $member->save();
+        if ($address === null) {
+            $this->removeAddress($member);
 
-        // The verified address the account just left is told, the same notice
-        // a change from the profile sends — it is the only place the member
-        // would hear about it. One of the sends `MailRecipientContractTest`
-        // excuses: it goes to the address being let go.
-        if ($previous !== null && $member->wasChanged('email')) {
+            return null;
+        }
+
+        $this->verifyEmail->request($member, $address);
+
+        return $address;
+    }
+
+    /**
+     * The verified address the account just left is told, the same notice a
+     * change sends — it is the only place the member would hear about it. One
+     * of the sends `MailRecipientContractTest` excuses: it goes to the address
+     * being let go.
+     */
+    private function removeAddress(User $member): void
+    {
+        $previous = $member->mailableAddress();
+
+        $member->forceFill([
+            'email' => null,
+            'email_verified_at' => null,
+            'pending_email' => null,
+            'email_confirmation_code' => null,
+            'email_confirmation_expires_at' => null,
+        ])->save();
+
+        if ($previous !== null) {
             Mail::to($previous)->queue(new EmailAddressChanged(
                 name: $member->name,
                 previousAddress: $previous,
-                newAddress: $member->email,
+                newAddress: null,
             ));
         }
-
-        return $member;
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Mail\EmailAddressChanged;
+use App\Mail\EmailVerificationCode;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\WhatsappAccount;
@@ -164,11 +165,12 @@ class OrganizationManagementTest extends TestCase
     }
 
     /**
-     * An address an administrator types is not one the member proved. Left
-     * verified, editing a colleague's e-mail and then asking for "esqueci a
-     * senha" would be the administrator choosing somebody else's password.
+     * An address an administrator types is not one the member proved. Written
+     * straight onto the account, editing a colleague's e-mail and then asking
+     * for "esqueci a senha" would be the administrator choosing somebody else's
+     * password.
      */
-    public function test_an_address_an_admin_changes_is_left_unconfirmed_and_the_old_one_is_told(): void
+    public function test_an_address_an_admin_types_waits_for_the_members_code(): void
     {
         Mail::fake();
 
@@ -180,18 +182,47 @@ class OrganizationManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->patchJson(route('organization.members.update', $member), [
-                'name' => $member->name,
-                'email' => 'admin-pessoal@example.com',
-                'role' => UserRole::Salesperson->value,
+                'name' => 'João Novo',
+                'email' => 'joao.novo@empresa.example',
+                'role' => UserRole::Manager->value,
             ])
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'joao.novo@empresa.example'));
 
         $fresh = $member->fresh();
-        $this->assertSame('admin-pessoal@example.com', $fresh->email);
-        $this->assertNull($fresh->mailableAddress());
+        $this->assertSame('João Novo', $fresh->name);
+        $this->assertSame(UserRole::Manager, $fresh->role);
+        $this->assertSame('joao@empresa.example', $fresh->mailableAddress());
+        $this->assertSame('joao.novo@empresa.example', $fresh->pending_email);
 
-        Mail::assertQueued(EmailAddressChanged::class, fn (EmailAddressChanged $mail) => $mail->hasTo('joao@empresa.example')
-            && $mail->newAddress === 'admin-pessoal@example.com');
+        Mail::assertQueued(EmailVerificationCode::class, fn (EmailVerificationCode $mail) => $mail->hasTo('joao.novo@empresa.example'));
+        Mail::assertNotQueued(EmailAddressChanged::class);
+    }
+
+    /**
+     * Anybody can open an organization and be its administrator, so a refusal
+     * here would tell anybody who has an account.
+     */
+    public function test_an_address_another_account_holds_is_answered_like_any_other(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->admin()->create();
+        $member = User::factory()->create(['organization_id' => $admin->organization_id, 'email' => 'joao@empresa.example']);
+        User::factory()->create(['email' => 'ocupado@empresa.example']);
+
+        $answers = collect(['ocupado@empresa.example', 'livre@empresa.example'])
+            ->map(fn (string $email) => str_replace($email, '', $this->actingAs($admin)
+                ->patchJson(route('organization.members.update', $member), [
+                    'name' => $member->name,
+                    'email' => $email,
+                    'role' => UserRole::Salesperson->value,
+                ])
+                ->assertOk()
+                ->json('message')));
+
+        $this->assertSame($answers[0], $answers[1]);
+        $this->assertSame('joao@empresa.example', $member->fresh()->email);
     }
 
     public function test_saving_a_member_with_the_same_address_keeps_it_confirmed(): void
