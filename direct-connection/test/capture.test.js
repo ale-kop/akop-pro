@@ -260,6 +260,7 @@ describe('media', () => {
 
 	it('fetches nothing for a video, a file over the cap, a disappearing chat, or a message with no keys', () => {
 		expect(mediaOf(msg({ videoMessage: { mediaKey: KEY, directPath: '/v' } }), 'video')).toBeNull()
+		expect(mediaOf(msg(photo({ directPath: '@evil.example/x' })), 'image')).toBeNull()
 		expect(mediaOf(msg(photo({ fileLength: MEDIA_MAX_BYTES + 1 })), 'image')).toBeNull()
 		expect(mediaOf(msg({ ephemeralMessage: { message: photo() } }), 'image')).toBeNull()
 		expect(mediaOf(msg({ imageMessage: { mimetype: 'image/jpeg' } }), 'image')).toBeNull()

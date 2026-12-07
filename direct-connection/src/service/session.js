@@ -21,7 +21,8 @@ import { Capture, MEDIA_MAX_BYTES } from './capture.js'
 import { Breaker } from './breaker.js'
 import { downloadMedia } from '../media.js'
 import { HistorySync, decode } from '../proto.js'
-import { inflateHistory, unwrap } from '../receive.js'
+import { historyNotificationOf, inflateHistory } from '../receive.js'
+import { bareJid } from '../binary/jid.js'
 
 const PAIRING_TIMEOUT_MS = 3 * 60_000
 const RECONCILE_EVERY_MS = 60 * 60_000
@@ -33,6 +34,9 @@ export function describe(record, counts = null) {
 	const { id, status, platform, business, pairedAt, lastConnectedAt, lastDisconnectCode, endedBy, reason, unlinkOutcome } = record
 	return { id, status, platform, business, pairedAt, lastConnectedAt, lastDisconnectCode, endedBy, reason, unlinkOutcome, counts }
 }
+
+/** Who a failure counts against in the breaker; null for the seller's own devices. */
+const senderOf = envelope => (envelope.fromMe ? null : bareJid(envelope.author))
 
 /** Statuses a session reconnects from when the service starts. */
 export const LIVE = new Set(['connected', 'reconnecting'])
@@ -222,10 +226,10 @@ export class Session extends EventEmitter {
 				onReceived: node => this.countRaw(node),
 				onMessage: (envelope, message, kind) => {
 					this.countHandled(envelope)
-					if (envelope.scope === 'chat' && !envelope.peer) this.breaker.decrypted(envelope.id)
+					if (envelope.scope === 'chat' && !envelope.peer) this.breaker.decrypted(envelope.id, senderOf(envelope))
 					const went = this.capture.accept(envelope, message, kind)
 					this.bump('messages', `${envelope.scope}:${kind}:${went}`)
-					const notification = unwrap(message)?.protocolMessage?.historySyncNotification
+					const notification = historyNotificationOf(envelope, message)
 					if (notification && this.capture.triageState().state === 'pending') {
 						setImmediate(() => this.holdHistory(notification))
 					}
@@ -235,10 +239,12 @@ export class Session extends EventEmitter {
 					this.bump('failures', code)
 					this.capture.failed(envelope)
 					if (envelope.scope !== 'chat' || envelope.peer) return
-					this.breaker.failed(envelope.id)
+					const sender = senderOf(envelope)
+					this.breaker.failed(envelope.id, sender)
 					const reason = this.breaker.check()
 					// Outside the receive path: stopping closes the socket it runs on.
 					if (reason) this.timers.setTimeout(() => this.trip(reason), 0)
+					return !this.breaker.quiet(sender)
 				},
 				onNack: code => this.bump('nacks', code),
 				onRefused: () => {

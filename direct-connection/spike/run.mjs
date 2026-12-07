@@ -25,7 +25,7 @@ import { captureUncaught, createLogger } from '../src/log.js'
 import { httpsGet } from '../src/net/tunnel.js'
 import { downloadMedia } from '../src/media.js'
 import { HistorySync, decode } from '../src/proto.js'
-import { inflateHistory, unwrap } from '../src/receive.js'
+import { historyNotificationOf, inflateHistory } from '../src/receive.js'
 import { isLid, isUser } from '../src/binary/jid.js'
 import { hmacSha256, randomBytes } from '../src/crypto.js'
 
@@ -92,7 +92,7 @@ const hooks = {
 	onMessage(envelope, message, kind) {
 		if (envelope.scope === 'chat' && !envelope.peer) liveIds.add(idTag(envelope.id))
 		bump(counts.messages, `${envelope.scope}:${envelope.peer ? 'peer' : envelope.fromMe ? 'out' : 'in'}:${kind}:${envelope.offline ? 'offline' : 'live'}`)
-		const notification = unwrap(message)?.protocolMessage?.historySyncNotification
+		const notification = historyNotificationOf(envelope, message)
 		// Runs inside the receive commit, which must not await: the download
 		// happens after, and only its counts are kept.
 		if (notification) setImmediate(() => countHistory(notification))

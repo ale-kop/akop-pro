@@ -13,6 +13,7 @@ use App\Models\WhatsappLinkedDevice;
 use App\Support\WhatsApp\MessageFingerprint;
 use App\Support\WhatsApp\PhoneNumber;
 use App\Support\WhatsApp\ReservedNumbers;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,9 @@ class RecordLinkedDeviceMessages
     /** What changes a row the customer reads differently — and so re-reads the conversation. */
     private const TOUCHES = ['created', 'updated', 'revoked', 'edited'];
 
+    /** The last millisecond of the year 9999. */
+    private const LATEST_MS = 253_402_300_799_999;
+
     public function __construct(
         private readonly ResolveWhatsAppCustomer $resolveCustomer,
         private readonly ApplyLinkedDeviceChange $applyChange,
@@ -58,7 +62,8 @@ class RecordLinkedDeviceMessages
         $results = [];
 
         foreach ($rows as $row) {
-            [$state, $customer] = $this->record($device, $row);
+            $row = $this->withoutNulBytes($row);
+            [$state, $customer] = $this->answer($device, $row);
             $results[] = ['seq' => (int) $row['seq'], 'state' => $state]
                 // A duplicate too: the drain may have died between writing the
                 // row and acknowledging it, with the job still to run.
@@ -75,6 +80,62 @@ class RecordLinkedDeviceMessages
         }
 
         return $results;
+    }
+
+    /**
+     * One row's answer, whatever the row holds. The sender writes most of it,
+     * and an exception here leaves the whole batch unacknowledged: the sidecar
+     * serves it again on every pass, and nothing behind it is ever written.
+     *
+     * Only what the row itself causes is answered. A database that is down or
+     * a deadlock says nothing about the row, so it still throws, and the batch
+     * is read again.
+     *
+     * @return array{0: string, 1: Customer|null}
+     */
+    private function answer(WhatsappLinkedDevice $device, array $row): array
+    {
+        if ($this->isMalformed($row)) {
+            return ['skipped:malformed', null];
+        }
+
+        try {
+            return $this->record($device, $row);
+        } catch (QueryException $e) {
+            // SQLSTATE class 22, "data exception": PostgreSQL refused a value.
+            if (! str_starts_with((string) $e->getCode(), '22')) {
+                throw $e;
+            }
+
+            // Never the exception itself: its message carries the bindings,
+            // which are the words of somebody's conversation.
+            report(new RuntimeException("direct-connection row refused by the database on device {$device->id} (SQLSTATE {$e->getCode()})"));
+
+            return ['skipped:unwritable', null];
+        }
+    }
+
+    /**
+     * PostgreSQL stores no NUL: a text column cuts the value there, and the
+     * expression indexes over `metadata` refuse the whole row. No message
+     * needs one, so it goes and the message stays.
+     */
+    private function withoutNulBytes(array $row): array
+    {
+        array_walk_recursive($row, function (&$value) {
+            $value = is_string($value) ? str_replace("\0", '', $value) : $value;
+        });
+
+        return $row;
+    }
+
+    /** A number no phone has, or a moment no timestamp holds. */
+    private function isMalformed(array $row): bool
+    {
+        $at = $row['at'] ?? 0;
+
+        return (filled($row['number'] ?? null) && ! preg_match('/^\d{1,20}$/D', (string) $row['number']))
+            || ! is_numeric($at) || $at < 0 || $at > self::LATEST_MS;
     }
 
     /**

@@ -9,6 +9,7 @@ import { connect as netConnect } from 'node:net'
 import { connect as tlsConnect } from 'node:tls'
 
 const CONNECT_TIMEOUT_MS = 20_000
+const RESPONSE_TIMEOUT_MS = 2 * 60_000
 
 /**
  * @param host e.g. web.whatsapp.com
@@ -67,16 +68,23 @@ function connectThroughProxy(host, proxy, timeoutMs) {
 
 /**
  * A GET over the tunnel, for the two things that are not the WebSocket: the
- * current WhatsApp Web revision and encrypted media. Body capped at `maxBytes`.
+ * current WhatsApp Web revision and encrypted media. Body capped at `maxBytes`,
+ * and the whole answer at `timeoutMs`: a host that trickles bytes holds nothing.
  */
-export async function httpsGet(url, { proxy = null, headers = {}, maxBytes = 64 * 1024 * 1024 } = {}) {
+export async function httpsGet(url, { proxy = null, headers = {}, maxBytes = 64 * 1024 * 1024, timeoutMs = RESPONSE_TIMEOUT_MS, open = openTunnel } = {}) {
 	const { hostname, pathname, search } = new URL(url)
-	const socket = await openTunnel(hostname, { proxy })
+	const socket = await open(hostname, { proxy })
 
 	return new Promise((resolve, reject) => {
 		const lines = [`GET ${pathname}${search} HTTP/1.1`, `Host: ${hostname}`, 'Connection: close', 'Accept-Encoding: identity']
 		for (const [name, value] of Object.entries(headers)) lines.push(`${name}: ${value}`)
 		socket.write(`${lines.join('\r\n')}\r\n\r\n`)
+
+		const timer = setTimeout(() => socket.destroy(new Error('response timed out')), timeoutMs)
+		socket.once('close', () => {
+			clearTimeout(timer)
+			reject(new Error('connection closed before the response ended'))
+		})
 
 		const chunks = []
 		let size = 0
@@ -87,6 +95,7 @@ export async function httpsGet(url, { proxy = null, headers = {}, maxBytes = 64 
 		})
 		socket.once('error', reject)
 		socket.once('end', () => {
+			clearTimeout(timer)
 			try {
 				resolve(parseResponse(Buffer.concat(chunks)))
 			} catch (error) {
