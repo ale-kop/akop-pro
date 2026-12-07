@@ -10,8 +10,11 @@ use App\Models\User;
 use App\Models\WhatsappLinkedDevice;
 use App\Support\Tenancy;
 use App\View\Components\Whatsapp\MessageLog;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\Concerns\FakesLinkedDeviceSidecar;
 use Tests\Concerns\RefreshesTenantDatabase;
@@ -186,6 +189,67 @@ class LinkedDeviceWriterTest extends TestCase
         $this->assertSame([['seq' => 1, 'state' => 'created'], ['seq' => 2, 'state' => 'skipped:unresolved_lid']], $acked);
         // What was not written says why, with ids and counts only.
         Log::shouldHaveReceived('info')->with('Conexão direta: linhas não gravadas', ['linked_device_id' => $this->device->id, 'states' => ['skipped:unresolved_lid' => 1]]);
+    }
+
+    /**
+     * The sender writes the file name. Unanswered, this row is served again on
+     * every pass and nothing behind it is ever written.
+     */
+    public function test_a_nul_byte_in_a_file_name_does_not_hold_up_the_queue(): void
+    {
+        Queue::fake();
+
+        $this->assertSame(['created', 'created'], $this->record(
+            $this->row(['kind' => 'document', 'text' => "pro\0posta.pdf", 'media' => ['mime' => "application/pdf\0", 'fileName' => "pro\0posta.pdf"]]),
+            $this->row(['number' => '5520955554444', 'text' => 'cliente de verdade']),
+        ));
+
+        $document = Interaction::oldest('id')->first();
+        $this->assertSame('proposta.pdf', $document->content);
+        $this->assertSame('proposta.pdf', $document->metadata['media']['filename']);
+        $this->assertSame('application/pdf', $document->metadata['media']['mime']);
+    }
+
+    public function test_a_row_no_column_can_hold_is_answered_and_the_next_one_is_written(): void
+    {
+        $this->assertSame(['skipped:malformed', 'skipped:malformed', 'skipped:malformed', 'created'], $this->record(
+            $this->row(['number' => str_repeat('9', 300)]),
+            $this->row(['at' => 1.8e22]),
+            $this->row(['at' => 'ontem']),
+            $this->row(),
+        ));
+    }
+
+    public function test_a_value_the_database_refuses_is_reported_without_the_message(): void
+    {
+        Exceptions::fake();
+        $this->refuseTheFirstRow('select ?::int', bindsTheText: true);
+
+        $this->assertSame(['skipped:unwritable', 'created'], $this->record($this->row(['text' => 'segredo do cliente']), $this->row()));
+
+        Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), '22P02')
+            && ! str_contains($e->getMessage(), 'segredo') && $e->getPrevious() === null);
+    }
+
+    /** A deadlock or an outage says nothing about the row: acknowledged, the message would be lost. */
+    public function test_a_failure_that_is_not_the_rows_leaves_the_batch_to_be_read_again(): void
+    {
+        $this->refuseTheFirstRow("DO $$ BEGIN RAISE EXCEPTION 'deadlock' USING ERRCODE = '40P01'; END $$");
+
+        $this->expectException(QueryException::class);
+        $this->record($this->row());
+    }
+
+    /** A real refusal from PostgreSQL, inside the first row's write and nobody else's. */
+    private function refuseTheFirstRow(string $sql, bool $bindsTheText = false): void
+    {
+        $refused = false;
+        Interaction::creating(function (Interaction $interaction) use (&$refused, $sql, $bindsTheText) {
+            if (! $refused) {
+                $refused = true;
+                DB::statement($sql, $bindsTheText ? [$interaction->content] : []);
+            }
+        });
     }
 
     public function test_the_customer_is_named_as_the_contact_calls_themselves(): void

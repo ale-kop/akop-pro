@@ -161,6 +161,17 @@ export function kindOf(message) {
 	return 'other'
 }
 
+/**
+ * The history sync notification a message carries, when our own account sent
+ * it. Only the seller's phone has their history; from anybody else it is a
+ * forgery, and believing it would let a contact write conversations between
+ * the seller and other people, in the seller's own voice.
+ */
+export function historyNotificationOf(envelope, message) {
+	if (!envelope.fromMe || envelope.scope !== 'chat') return null
+	return unwrap(message)?.protocolMessage?.historySyncNotification ?? null
+}
+
 /** Strips the random padding (1–16 bytes) WhatsApp adds before encrypting. */
 export function unpad(bytes) {
 	const pad = bytes[bytes.length - 1]
@@ -177,7 +188,7 @@ export class Receiver {
 	 * @param keys Keys over the store
 	 * @param send (node) => void — the transport exit
 	 * @param onMessage (envelope, message, kind) => void — runs inside the commit; it must not await
-	 * @param onFailure (envelope, code) => void — a message that did not decrypt
+	 * @param onFailure (envelope, code) => boolean|void — a message that did not decrypt; `false` means do not ask for it again
 	 */
 	constructor({ keys, store, send, logger, onMessage = () => {}, onFailure = () => {} }) {
 		this.keys = keys
@@ -296,7 +307,7 @@ export class Receiver {
 	}
 
 	failed(node, envelope, creds, error) {
-		this.onFailure(envelope, error.code)
+		const askAgain = this.onFailure(envelope, error.code) !== false
 		this.logger.warn('message did not decrypt', { code: error.code })
 
 		// "Key used already or never filled": the reference NACKs with 487 and
@@ -304,7 +315,7 @@ export class Receiver {
 		if (error.code === OLD_COUNTER) return this.ack(node, creds, NACK.PARSING_ERROR)
 
 		const count = (this.retries.get(envelope.id) ?? 0) + 1
-		if (count > MAX_RETRIES) {
+		if (!askAgain || count > MAX_RETRIES) {
 			this.retries.delete(envelope.id)
 			return this.ack(node, creds, NACK.UNHANDLED)
 		}
@@ -375,7 +386,7 @@ export class Receiver {
 
 		this.send({ tag: 'receipt', attrs })
 
-		if (unwrap(message)?.protocolMessage?.historySyncNotification) {
+		if (historyNotificationOf(envelope, message)) {
 			this.send({ tag: 'receipt', attrs: { id: envelope.id, to: bareJid(envelope.chat), type: 'hist_sync' } })
 		}
 	}
@@ -391,5 +402,9 @@ export class Receiver {
 	}
 }
 
+// Well past any chunk a phone sends. Every seller's session lives in this one
+// process, so a payload that inflates without end would take all of them down.
+const HISTORY_MAX_BYTES = 256 * 1024 * 1024
+
 /** History sync payloads arrive zlib-compressed once decrypted. */
-export const inflateHistory = bytes => inflateSync(bytes)
+export const inflateHistory = (bytes, maxOutputLength = HISTORY_MAX_BYTES) => inflateSync(bytes, { maxOutputLength })

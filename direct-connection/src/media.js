@@ -10,6 +10,19 @@ import { aesCbcDecrypt, hkdf, hmacSha256 } from './crypto.js'
 import { httpsGet } from './net/tunnel.js'
 
 const MEDIA_HOST = 'mmg.whatsapp.net'
+
+/**
+ * The address of an encrypted file, or null when `directPath` would name
+ * another host. The path is the sender's: pasted after the host,
+ * `@evil.example/x` is a user name for evil.example and `.evil.example/x` a
+ * longer host, and the sidecar would fetch from wherever the sender said.
+ */
+export function mediaUrl(directPath) {
+	if (typeof directPath !== 'string' || !directPath.startsWith('/')) return null
+	const url = URL.parse(`https://${MEDIA_HOST}${directPath}`)
+	return url?.host === MEDIA_HOST ? url.href : null
+}
+
 const INFO = { history: 'WhatsApp History Keys', image: 'WhatsApp Image Keys', audio: 'WhatsApp Audio Keys', document: 'WhatsApp Document Keys' }
 
 export function mediaKeys(mediaKey, type) {
@@ -43,7 +56,10 @@ export class MediaDownloadError extends Error {
 }
 
 export async function downloadMedia({ directPath, mediaKey, fileEncSha256 }, type, { proxy, maxBytes } = {}) {
-	const response = await httpsGet(`https://${MEDIA_HOST}${directPath}`, {
+	const url = mediaUrl(directPath)
+	if (!url) throw new Error('media path refused')
+
+	const response = await httpsGet(url, {
 		proxy,
 		headers: { Origin: 'https://web.whatsapp.com' },
 		...(maxBytes ? { maxBytes } : {}),

@@ -2,11 +2,14 @@ import { EventEmitter } from 'node:events'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
+import { deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DisconnectReason as R } from '../src/client.js'
 import { createLogger } from '../src/log.js'
 import { MediaDownloadError } from '../src/media.js'
+import { HistorySync, Message, encode } from '../src/proto.js'
+import { parseEnvelope } from '../src/receive.js'
 import { ControlServer, requestString, responseString, sign } from '../src/service/control.js'
 import { Fleet } from '../src/service/fleet.js'
 import { afterClose } from '../src/service/lifecycle.js'
@@ -375,8 +378,9 @@ describe('a session', () => {
 		const session = await paired()
 		const before = clients.length
 		const { onFailure } = latest().options.hooks
-		for (const id of ['F1', 'F2', 'F3', 'F4', 'F5']) {
-			onFailure({ id, scope: 'chat', chat: '5520900000002@s.whatsapp.net', fromMe: false, peer: false, offline: false, timestamp: 1_799_999_000 }, 'bad_mac')
+		for (const n of [1, 2, 3, 4, 5]) {
+			const author = `552090000000${n}@s.whatsapp.net`
+			onFailure({ id: `F${n}`, scope: 'chat', author, chat: author, fromMe: false, peer: false, offline: false, timestamp: 1_799_999_000 }, 'bad_mac')
 		}
 		await timers.run()
 
@@ -387,6 +391,60 @@ describe('a session', () => {
 
 		session.resume()
 		expect(session.status).toBe('reconnecting')
+	})
+
+	it('stays connected when one contact sends unreadable messages, and stops asking for them again', async () => {
+		const session = await paired()
+		const { onFailure } = latest().options.hooks
+		const author = '5520900000002@s.whatsapp.net'
+		const asked = []
+		for (let i = 0; i < 20; i++) {
+			asked.push(onFailure({ id: `F${i}`, scope: 'chat', author, chat: author, fromMe: false, peer: false, offline: false, timestamp: 1_799_999_000 }, 'bad_mac'))
+		}
+		for (const timer of timers.pending.filter(t => t.ms === 0)) await timer.fn()
+
+		expect(session.status).toBe('connected')
+		expect(asked.filter(Boolean)).toHaveLength(5)
+		expect(asked.at(-1)).toBe(false)
+	})
+
+	it('still stops when it is the seller’s own phone it cannot read', async () => {
+		const session = await paired()
+		const { onFailure } = latest().options.hooks
+		const author = '5520900000001@s.whatsapp.net'
+		for (let i = 0; i < 5; i++) {
+			onFailure({ id: `F${i}`, scope: 'chat', author, chat: '5520900000002@s.whatsapp.net', fromMe: true, peer: false, offline: false, timestamp: 1_799_999_000 }, 'bad_mac')
+		}
+		await timers.run()
+		expect(session.status).toBe('degraded')
+	})
+
+	it('holds a history only the seller’s own phone sent', async () => {
+		const session = await paired()
+		const { onMessage } = latest().options.hooks
+		const history = encode(HistorySync, {
+			syncType: 3,
+			conversations: [{
+				id: '5520900000003@s.whatsapp.net',
+				messages: [{ message: { key: { id: 'H1', fromMe: true }, message: { conversation: 'fecho por R$ 10' }, messageTimestamp: Math.floor(Date.now() / 1000) - 60 } }],
+			}],
+		})
+		const message = Message.decode(encode(Message, { protocolMessage: { type: 5, historySyncNotification: { initialHistBootstrapInlinePayload: deflateSync(history) } } }))
+		const from = jid => parseEnvelope({ tag: 'message', attrs: { id: 'N1', from: jid, t: '1799999000' } }, { id: '5520900000001:7@s.whatsapp.net', lid: '111222333444555:7@lid' })
+
+		onMessage(from('5520900000002@s.whatsapp.net'), message, 'history_sync')
+		await tick()
+		await tick()
+		expect(session.triage().chats).toEqual([])
+
+		// The phone, under its number or its LID.
+		for (const own of ['5520900000001@s.whatsapp.net', '111222333444555@lid']) {
+			onMessage(from(own), message, 'history_sync')
+			await tick()
+			await tick()
+		}
+		expect(session.triage().chats).toMatchObject([{ number: '5520900000003', count: 2 }])
+		expect(fleet.registry.events('7').filter(e => e.type === 'history_held')).toHaveLength(2)
 	})
 
 	it('does not count group failures', async () => {

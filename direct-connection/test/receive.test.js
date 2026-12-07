@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Message, encode } from '../src/proto.js'
-import { Receiver, kindOf } from '../src/receive.js'
+import { Receiver, inflateHistory, kindOf } from '../src/receive.js'
 import { Keys } from '../src/signal/keys.js'
 import { Store } from '../src/store.js'
 import { freshCreds } from '../src/pairing.js'
@@ -148,6 +149,27 @@ describe('receiving a message', () => {
 		])
 	})
 
+	it('does not ask again when told the sender has had enough', () => {
+		const sender = new Sender(bundle())
+		const envelope = sender.encrypt(plaintext({ conversation: 'x' }))
+		envelope.body[envelope.body.length - 1] ^= 0xff
+		receiver({ onFailure: () => false }).handle(stanza(envelope))
+
+		expect(sent.map(s => s.node.tag)).toEqual(['ack'])
+	})
+
+	it('answers a history notification as one only when our own phone sent it', () => {
+		const notification = { protocolMessage: { type: 5, historySyncNotification: { syncType: 3 } } }
+		const types = () => sent.map(s => s.node.attrs.type)
+
+		receiver().handle(stanza(new Sender(bundle()).encrypt(plaintext(notification))))
+		expect(types()).toEqual(['inactive'])
+
+		sent = []
+		receiver().handle(stanza(new Sender(bundle()).encrypt(plaintext(notification)), { from: '5520900000001@s.whatsapp.net' }))
+		expect(types()).toEqual(['sender', 'hist_sync'])
+	})
+
 	it('acknowledges a message from our own phone with a sender receipt', () => {
 		const sender = new Sender(bundle())
 		receiver().handle(
@@ -170,6 +192,14 @@ describe('receiving a message', () => {
 
 		expect(events).toEqual(['group_content'])
 		expect(sent[0].node.attrs).toMatchObject({ type: 'inactive', to: '120363000000000000@g.us', participant: CUSTOMER })
+	})
+})
+
+describe('a history payload', () => {
+	it('inflates, up to a limit', () => {
+		const payload = deflateSync(Buffer.alloc(100_000))
+		expect(inflateHistory(payload)).toHaveLength(100_000)
+		expect(() => inflateHistory(payload, 50_000)).toThrow()
 	})
 })
 

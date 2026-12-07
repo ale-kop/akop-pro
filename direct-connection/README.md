@@ -346,6 +346,11 @@ a manual yes would also be the tracking the auto-CRM pivot removed.
 - **While the triage is open, a held chat's live messages wait with its
   history.** A chat the history did not bring is new and is written as it
   arrives.
+- **Only the seller's own phone sends history.** A history notification is read
+  when its author is the paired account (`historyNotificationOf()`) and ignored
+  from anybody else: a contact on a modified client could otherwise write
+  conversations between the seller and other people. What it carries inflates to
+  at most 256 MB, since every seller's session shares the process.
 - **The organization's "não importar" pairs without history.** Laravel sends
   `history: false` with the pair request when the organization decided not to
   import (`PairLinkedDevice::importsHistory()`); "importar" and undecided send
@@ -412,9 +417,17 @@ webhook's do.
 | `created` | Written as an `Interaction` |
 | `duplicate` | Already there: a re-delivery, a history copy, a late decryption |
 | `skipped:device_not_live`, `not_this_device`, `unresolved_lid`, `reserved` | Refused by Laravel |
+| `skipped:malformed`, `unwritable` | A number or a moment no column holds; a value PostgreSQL refused (SQLSTATE class 22), reported to Flare without the message |
 | `skipped:revoke_not_sender`, `edit_not_sender` | A change from the wrong side; see [Deleted for everyone](#deleted-for-everyone) |
 | `undecryptable` | Retries exhausted; a marker row is written |
 | *(counted, not per message)* | Groups, Status and excluded chats, per hour |
+
+**No row can hold up the ones behind it.** The sender writes most of a row, and
+an exception leaves the whole batch unacknowledged, to be served again on every
+pass. So NUL bytes are removed before anything is written (one in a file name is
+enough for PostgreSQL to refuse the row), and a row refused for what it holds is
+answered. A deadlock or an outage still throws: it says nothing about the row,
+and answering it would lose the message.
 
 `direct:status` prints each device's counts (`scope:kind:where it went`), and
 `direct:drain` logs what it did not write, by state.
@@ -434,7 +447,11 @@ webhook's do.
   `NO_MESSAGE_FOUND` stubs, which normal traffic produces (click-to-WhatsApp
   ads), or group and Status sender-key failures, which are routine on a new
   companion. It trips at five in ten minutes, or above 20% of at least twenty
-  in an hour. Tripping ends the socket (never an unlink) and leaves the session
+  in an hour. **One contact counts for at most two failures**, so it takes at
+  least three to trip: a contact can send unreadable messages on purpose, and a
+  stopped session waits for a person. A contact past five failures in ten
+  minutes is sent no more retry receipts until the window moves. The seller's
+  own devices are not capped. Tripping ends the socket (never an unlink) and leaves the session
   `degraded` with `breaker_open` in its trail, which reaches Flare as a
   `LinkedDeviceAlarm`. It does not reconnect: a session failing in a loop is
   the traffic we promised not to produce. `direct:resume {user}` brings it back
@@ -473,6 +490,11 @@ two hops for the webhook, the control port for the direct connection
 So a file from either channel goes through one allowlist, one sniff and one
 transcription. A 404 means no keys; a 410 means the host no longer has the file,
 which drops the keys and logs `media_unavailable`.
+
+**The sender writes `directPath`, and never chooses the host.** `mediaUrl()`
+accepts only a path on WhatsApp's media host: pasted after the host name,
+`@evil.example/x` would be another server. The egress proxy refuses other hosts
+too, where there is one. An answer has two minutes to finish.
 
 Nothing is fetched for history (the webhook does not fetch an import either),
 for a video or sticker, for a file over 16 MB, or inside an

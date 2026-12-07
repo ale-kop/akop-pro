@@ -14,6 +14,7 @@
 import { createHmac } from 'node:crypto'
 import { isLid, isUser } from '../binary/jid.js'
 import { randomBytes } from '../crypto.js'
+import { mediaUrl } from '../media.js'
 import { matches, variants } from '../phone.js'
 import { kindOf, unwrap } from '../receive.js'
 
@@ -84,9 +85,10 @@ const asNumber = value => (value && typeof value === 'object' && typeof value.to
 
 /**
  * What fetching a live message's file needs, or null when it is not fetched:
- * a kind the webhook does not keep (video, sticker), a file over the cap, or
- * a message in a disappearing chat — README.md's rule ("Media"), read from the
- * `ephemeralMessage` wrapper the phone puts around those.
+ * a kind the webhook does not keep (video, sticker), a file over the cap, a
+ * path that leads off WhatsApp's media host, or a message in a disappearing
+ * chat — README.md's rule ("Media"), read from the `ephemeralMessage` wrapper
+ * the phone puts around those.
  *
  * Split in two on purpose. `public` is what Laravel is told (a type, a name,
  * whether it is a voice note); `keys` never leave the sidecar — Laravel asks
@@ -97,7 +99,7 @@ export function mediaOf(message, kind) {
 	if (!field || message?.ephemeralMessage || message?.deviceSentMessage?.message?.ephemeralMessage) return null
 
 	const m = unwrap(message)?.[field]
-	if (!m?.mediaKey?.length || !m.directPath) return null
+	if (!m?.mediaKey?.length || !mediaUrl(m.directPath)) return null
 
 	const size = asNumber(m.fileLength)
 	if (size > MEDIA_MAX_BYTES) return null
