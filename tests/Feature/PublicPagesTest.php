@@ -129,6 +129,18 @@ class PublicPagesTest extends TestCase
         }
     }
 
+    /** The date is when the text last changed, not the day it is read. */
+    public function test_the_legal_pages_do_not_date_themselves_by_the_clock(): void
+    {
+        $this->travelTo('2031-03-15 12:00');
+
+        foreach (['legal.privacy', 'legal.terms', 'legal.data-deletion'] as $page) {
+            $this->get(route($page))->assertOk()
+                ->assertSeeText('Última atualização: ')
+                ->assertDontSeeText('março de 2031');
+        }
+    }
+
     /** Nothing else leads to them now, and a visitor must be able to read them before signing up. */
     public function test_the_sign_in_and_sign_up_pages_link_to_the_legal_ones(): void
     {
