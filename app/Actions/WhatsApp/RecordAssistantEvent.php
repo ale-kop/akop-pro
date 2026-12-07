@@ -3,6 +3,7 @@
 namespace App\Actions\WhatsApp;
 
 use App\Actions\Assistant\PairSellerNumber;
+use App\Actions\Assistant\TransferSellerNumber;
 use App\Actions\Auth\ChallengeWhatsappLogin;
 use App\Actions\Auth\EndSessionsFromHandset;
 use App\Actions\Onboarding\AdvanceWhatsappOnboarding;
@@ -39,6 +40,7 @@ class RecordAssistantEvent
 
     public function __construct(
         private readonly PairSellerNumber $pairing,
+        private readonly TransferSellerNumber $transfer,
         private readonly AdvanceWhatsappOnboarding $onboarding,
         private readonly ChallengeWhatsappLogin $login,
         private readonly EndSessionsFromHandset $endSessions,
@@ -164,6 +166,19 @@ class RecordAssistantEvent
             return;
         }
 
+        // The answer to a PAREAR that would take this number from this account.
+        // With nothing pending it is ordinary text too.
+        if (TransferSellerNumber::confirms($text) && $this->transfer->isPending($seller)) {
+            $paired = $this->transfer->handle($seller, $from);
+
+            // Moved, it is the new account's first message, as any pairing is.
+            $paired
+                ? $this->welcome($paired, $messageId)
+                : $this->recordHandled($seller, $text, AssistantMessage::INTENT_NUMBER_TRANSFER, $messageId);
+
+            return;
+        }
+
         if ($this->exhausted($seller)) {
             return;
         }
@@ -221,9 +236,9 @@ class RecordAssistantEvent
 
     private function pair(string $code, string $from, ?string $messageId): void
     {
-        $seller = $this->pairing->claim($code, $from);
+        $claimant = $this->pairing->withinAttemptLimit($from) ? $this->pairing->claimant($code) : null;
 
-        if (! $seller) {
+        if (! $claimant) {
             // A wrong or expired code gets the same silence an unknown number
             // gets: answering "código inválido" would confirm to a stranger
             // that this number is a live endpoint worth probing.
@@ -232,6 +247,39 @@ class RecordAssistantEvent
             return;
         }
 
+        $holder = User::forWhatsappNumber($from);
+
+        // The number signs in to another account: asked, not moved.
+        if ($holder && ! $holder->is($claimant)) {
+            $this->askToTransfer($holder, $claimant, $code, $messageId);
+
+            return;
+        }
+
+        if ($seller = $this->pairing->claim($code, $from)) {
+            $this->welcome($seller, $messageId);
+        }
+    }
+
+    private function askToTransfer(User $holder, User $claimant, string $code, ?string $messageId): void
+    {
+        // The code is still live after the question, so without this a
+        // redelivered PAREAR would ask, and bill, again.
+        $seen = $messageId && Tenancy::runFor(
+            $holder->organization_id,
+            fn () => AssistantMessage::where('wa_message_id', $messageId)->exists(),
+        );
+
+        if ($seen) {
+            return;
+        }
+
+        $this->recordHandled($holder, PairSellerNumber::KEYWORD, AssistantMessage::INTENT_NUMBER_TRANSFER, $messageId);
+        $this->transfer->ask($holder, $claimant, $code);
+    }
+
+    private function welcome(User $seller, ?string $messageId): void
+    {
         Tenancy::useId($seller->organization_id);
 
         $inbound = AssistantMessage::create([
@@ -248,11 +296,19 @@ class RecordAssistantEvent
 
     private function recordMove(User $holder, string $text, ?string $messageId): void
     {
+        $this->recordHandled($holder, $text, AssistantMessage::INTENT_ORGANIZATION_MOVE, $messageId);
+    }
+
+    /**
+     * A message already dealt with here, kept so a redelivery is recognised.
+     */
+    private function recordHandled(User $holder, string $text, string $intent, ?string $messageId): void
+    {
         Tenancy::runFor($holder->organization_id, fn () => AssistantMessage::create([
             'user_id' => $holder->id,
             'direction' => 'in',
             'content' => $text,
-            'intent' => AssistantMessage::INTENT_ORGANIZATION_MOVE,
+            'intent' => $intent,
             'status' => 'done',
             'wa_message_id' => $messageId,
         ]));

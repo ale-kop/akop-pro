@@ -285,8 +285,16 @@
 
                                 <p class="text-xs text-meta">O número que mandar a mensagem passa a ser o seu para entrar no AKOP Pro.</p>
                             @else
-                                <form id="whatsapp-pairing-form" class="mt-auto flex justify-end border-t border-line pt-5">
+                                <form id="whatsapp-pairing-form" class="mt-auto flex flex-wrap items-end justify-end gap-4 border-t border-line pt-5">
                                     @csrf
+
+                                    {{-- Whoever sends the code signs in as this
+                                         account (StoreWhatsappPairingRequest). --}}
+                                    @if ($user->hasPassword())
+                                        <x-forms.field label="Sua senha" for="whatsapp-pairing-password" class="min-w-48 flex-1">
+                                            <x-forms.input id="whatsapp-pairing-password" name="current_password" type="password" autocomplete="current-password" />
+                                        </x-forms.field>
+                                    @endif
 
                                     <x-forms.button data-ak-ajax="whatsapp-pairing-form"
                                         data-ak-action="{{ route('profile.whatsapp.pairing.store', $user) }}">

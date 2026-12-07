@@ -66,11 +66,35 @@
             @csrf
             @method('PATCH')
 
-            <span class="hidden" data-ak-ajax="whatsapp-two-factor-form"
-                data-ak-action="{{ route('profile.whatsapp.two-factor.update', $user) }}"></span>
+            @if ($user->whatsapp_two_factor && $user->hasPassword())
+                {{-- On, it is not a switch: turning it off takes the password
+                     (UpdateWhatsappTwoFactorRequest). The field is left out of
+                     the form, and absent is off. --}}
+                <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm font-medium text-ink">Modo protegido ligado: senha e celular</span>
+                    <x-forms.button type="button" variant="ghost" class="text-xs!"
+                        data-ak-toggle="whatsapp-two-factor-fields" data-ak-toggle-classes="hidden">
+                        Desligar
+                    </x-forms.button>
+                </div>
 
-            <x-forms.switch name="whatsapp_two_factor" :checked="$user->whatsapp_two_factor" data-ak-auto-submit
-                label="Modo protegido: senha e celular" />
+                <div id="whatsapp-two-factor-fields" class="mt-3 hidden">
+                    <x-forms.field label="Sua senha" for="whatsapp-two-factor-password">
+                        <x-forms.input id="whatsapp-two-factor-password" name="current_password" type="password" autocomplete="current-password" />
+                    </x-forms.field>
+
+                    <x-forms.button class="mt-3" data-ak-ajax="whatsapp-two-factor-form"
+                        data-ak-action="{{ route('profile.whatsapp.two-factor.update', $user) }}">
+                        Desligar o modo protegido
+                    </x-forms.button>
+                </div>
+            @else
+                <span class="hidden" data-ak-ajax="whatsapp-two-factor-form"
+                    data-ak-action="{{ route('profile.whatsapp.two-factor.update', $user) }}"></span>
+
+                <x-forms.switch name="whatsapp_two_factor" :checked="$user->whatsapp_two_factor" data-ak-auto-submit
+                    label="Modo protegido: senha e celular" />
+            @endif
         </form>
 
         <div class="mt-2 text-sm text-muted">
@@ -89,10 +113,28 @@
                 @csrf
                 @method('DELETE')
 
-                <x-forms.button variant="ghost" class="text-xs!" data-ak-ajax="whatsapp-unpair-form"
-                    data-ak-action="{{ route('profile.whatsapp.destroy', $user) }}">
-                    Desconectar este número
-                </x-forms.button>
+                @if ($user->hasPassword())
+                    <x-forms.button type="button" variant="ghost" class="text-xs!"
+                        data-ak-toggle="whatsapp-unpair-fields" data-ak-toggle-classes="hidden">
+                        Desconectar este número
+                    </x-forms.button>
+
+                    <div id="whatsapp-unpair-fields" class="mt-3 hidden">
+                        <x-forms.field label="Sua senha" for="whatsapp-unpair-password">
+                            <x-forms.input id="whatsapp-unpair-password" name="current_password" type="password" autocomplete="current-password" />
+                        </x-forms.field>
+
+                        <x-forms.button class="mt-3" data-ak-ajax="whatsapp-unpair-form"
+                            data-ak-action="{{ route('profile.whatsapp.destroy', $user) }}">
+                            Desconectar
+                        </x-forms.button>
+                    </div>
+                @else
+                    <x-forms.button variant="ghost" class="text-xs!" data-ak-ajax="whatsapp-unpair-form"
+                        data-ak-action="{{ route('profile.whatsapp.destroy', $user) }}">
+                        Desconectar este número
+                    </x-forms.button>
+                @endif
             </form>
         @else
             {{-- Said instead of offering the button: with no password and no

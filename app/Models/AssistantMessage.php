@@ -84,6 +84,13 @@ class AssistantMessage extends Model
      */
     public const INTENT_ORGANIZATION_MOVE = 'organization_move';
 
+    /**
+     * `PAREAR <code>` or `TRANSFERIR` from a number that already has an account,
+     * when it did not move the number (`TransferSellerNumber`). Recorded for the
+     * redelivery guard, like the one above.
+     */
+    public const INTENT_NUMBER_TRANSFER = 'number_transfer';
+
     protected $fillable = [
         'organization_id',
         'user_id',

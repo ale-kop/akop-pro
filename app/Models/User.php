@@ -257,8 +257,8 @@ class User extends Authenticatable implements HasMedia
      * out but support — so unpairing turns this off in effect, and the account
      * falls back to the password alone rather than becoming unreachable.
      *
-     * That is not a way around the factor: unpairing is done from the profile,
-     * which is behind a session, which is behind this check.
+     * That is not a way around the factor: unpairing takes the password
+     * (`ConfirmsCurrentPassword`), as turning the mode off does.
      *
      * The columns holding a live challenge are absent from `$fillable`
      * deliberately, like `is_superadmin` — they are written by

@@ -8,7 +8,9 @@ use App\Actions\Auth\RevokeSessions;
 use App\Actions\Auth\SendPasswordSetupLink;
 use App\Actions\Media\SyncAvatar;
 use App\Http\Requests\ChangePasswordRequest;
+use App\Http\Requests\DestroyWhatsappPairingRequest;
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Http\Requests\StoreWhatsappPairingRequest;
 use App\Http\Requests\UpdateWhatsappNoticesRequest;
 use App\Http\Requests\UpdateWhatsappTwoFactorRequest;
 use App\Models\User;
@@ -135,8 +137,11 @@ class ProfileController extends Controller
      * The code alone connects nothing — what pairs the number is the message
      * arriving on the webhook, which is also what proves the person holds the
      * handset. See `PairSellerNumber` for why the flow runs inbound.
+     *
+     * Whoever sends it signs in as this account, so an account with a password
+     * confirms it first (`ConfirmsCurrentPassword`).
      */
-    public function storeWhatsappPairing(User $user, PairSellerNumber $pairing)
+    public function storeWhatsappPairing(StoreWhatsappPairingRequest $request, User $user, PairSellerNumber $pairing)
     {
         $this->authorize('update', $user);
 
@@ -215,6 +220,9 @@ class ProfileController extends Controller
      * out, which is the one failure this feature must not have: "Entrar com
      * WhatsApp" refuses a hardened account, so with no password there would be
      * no way in left at all.
+     *
+     * Turning it off takes the password (`ConfirmsCurrentPassword`): an open
+     * session must not be able to drop what protects the account.
      */
     public function updateWhatsappTwoFactor(UpdateWhatsappTwoFactorRequest $request, User $user)
     {
@@ -243,7 +251,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function destroyWhatsappPairing(User $user, PairSellerNumber $pairing)
+    public function destroyWhatsappPairing(DestroyWhatsappPairingRequest $request, User $user, PairSellerNumber $pairing)
     {
         $this->authorize('update', $user);
 

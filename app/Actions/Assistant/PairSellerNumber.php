@@ -2,6 +2,7 @@
 
 namespace App\Actions\Assistant;
 
+use App\Actions\Auth\AnnounceHandsetChange;
 use App\Actions\Auth\RevokeSessions;
 use App\Actions\LinkedDevice\EndLinkedDevices;
 use App\Exceptions\WhatsappNumberReassigned;
@@ -11,6 +12,7 @@ use App\Support\Tenancy;
 use App\Support\WhatsApp\PhoneNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -41,6 +43,13 @@ class PairSellerNumber
     public const CODE_TTL_MINUTES = 15;
 
     /**
+     * Codes one handset may send per ten minutes before it is ignored, as
+     * `ChallengeWhatsappLogin::ANSWERS_PER_HANDSET` does for `LOGIN`: a guessed
+     * live code binds the guesser's phone to somebody else's account.
+     */
+    public const ATTEMPTS_PER_HANDSET = 10;
+
+    /**
      * No O/0/I/1/S/5: the code is read off a screen and typed into a phone, and
      * the pairing failing over a misread character is a support ticket about a
      * feature nobody has managed to turn on yet.
@@ -50,6 +59,7 @@ class PairSellerNumber
     public function __construct(
         private readonly RevokeSessions $revokeSessions,
         private readonly EndLinkedDevices $endLinkedDevices,
+        private readonly AnnounceHandsetChange $announce,
     ) {}
 
     /**
@@ -89,7 +99,45 @@ class PairSellerNumber
     }
 
     /**
+     * Whether an outstanding code is still good — the one on the person's screen.
+     */
+    public static function hasLiveCode(User $user): bool
+    {
+        return filled($user->whatsapp_pairing_code) && (bool) $user->whatsapp_pairing_expires_at?->isFuture();
+    }
+
+    public function withinAttemptLimit(string $from): bool
+    {
+        return RateLimiter::attempt(
+            'whatsapp-pairing-attempts:'.PhoneNumber::normalize($from),
+            self::ATTEMPTS_PER_HANDSET,
+            fn () => true,
+            decaySeconds: 600,
+        ) !== false;
+    }
+
+    /**
+     * Whose code this is, while it is live.
+     *
+     * No tenant: the webhook has not resolved one yet, and cannot — the
+     * organization is a property of the user this lookup is about to find.
+     * Possible only because `users` sits outside RLS (README, "Why `users` is
+     * left out"). Singular `withoutGlobalScope`, so a removed member stays
+     * soft-deleted and out of reach.
+     */
+    public function claimant(string $code): ?User
+    {
+        return User::withoutGlobalScope('organization')
+            ->where('whatsapp_pairing_code', Str::upper($code))
+            ->where('whatsapp_pairing_expires_at', '>', now())
+            ->first();
+    }
+
+    /**
      * Binds the number the message came from to whoever holds the code.
+     *
+     * Takes the number from whoever had it, so the webhook asks first when that
+     * is another live account (`TransferSellerNumber`).
      *
      * Returns null when the code is unknown or expired — the caller answers
      * nothing in that case, the same silence any unrecognized number gets.
@@ -102,15 +150,7 @@ class PairSellerNumber
             return null;
         }
 
-        // No tenant: the webhook has not resolved one yet, and cannot — the
-        // organization is a property of the user this lookup is about to find.
-        // Possible only because `users` sits outside RLS (README, "Why `users`
-        // is left out"). Singular `withoutGlobalScope`, so a removed member
-        // stays soft-deleted and out of reach.
-        $user = User::withoutGlobalScope('organization')
-            ->where('whatsapp_pairing_code', Str::upper($code))
-            ->where('whatsapp_pairing_expires_at', '>', now())
-            ->first();
+        $user = $this->claimant($code);
 
         if (! $user) {
             return null;
@@ -119,12 +159,16 @@ class PairSellerNumber
         // Read before `bind()` overwrites it.
         $previous = $user->hasVerifiedWhatsapp() ? $user->whatsapp_number : null;
 
+        // `matches()` and not `!==`: the same line coming back in its other
+        // Brazilian spelling is not a change of number.
+        $replaced = $previous !== null && ! PhoneNumber::matches($previous, $whatsappNumber);
+
         // One transaction across both halves, as this was before `bind()` was
         // extracted. Split, a crash in between leaves the number bound with the
         // code still live — harmless in practice, since it would only re-bind
         // the same user, but atomicity here is free (`bind()` nests into this
         // one as a savepoint) and reasoning about it later is not.
-        return DB::transaction(function () use ($user, $whatsappNumber, $previous) {
+        DB::transaction(function () use ($user, $whatsappNumber, $replaced) {
             $this->bind($user, $whatsappNumber);
 
             $user->forceFill([
@@ -136,15 +180,18 @@ class PairSellerNumber
             // recovers from losing the old one, so what the old one granted ends
             // here — every session and token, this person's own browser
             // included, because the webhook has no browser to tell apart.
-            // `matches()` and not `!==`: the same line coming back in its other
-            // Brazilian spelling is not a change of number.
-            if ($previous !== null && ! PhoneNumber::matches($previous, $whatsappNumber)) {
+            if ($replaced) {
                 $this->revokeSessions->handle($user);
                 $this->releaseLines($user);
             }
-
-            return $user;
         });
+
+        // After the commit, so no notice goes out for a change that rolled back.
+        if ($replaced) {
+            $this->announce->handle($user, $previous);
+        }
+
+        return $user;
     }
 
     /**
@@ -266,9 +313,14 @@ class PairSellerNumber
      * what somebody does about a handset they no longer hold, and whatever it
      * had signed in should not outlive the pairing. The browser that pressed the
      * button is kept: it is behind a session of the account's own.
+     *
+     * The number let go of is told (`AnnounceHandsetChange`): pairing another
+     * one after this finds no previous handset to tell.
      */
     public function forget(User $user): void
     {
+        $previous = $user->hasVerifiedWhatsapp() ? $user->whatsapp_number : null;
+
         $this->endLinkedDevices->forUser($user, 'handset_unpaired');
 
         $user->forceFill([
@@ -282,6 +334,10 @@ class PairSellerNumber
         $this->releaseLines($user);
 
         $this->revokeSessions->exceptThisBrowser($user);
+
+        if ($previous !== null) {
+            $this->announce->handle($user, $previous);
+        }
     }
 
     /**
