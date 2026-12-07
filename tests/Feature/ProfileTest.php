@@ -255,20 +255,7 @@ class ProfileTest extends TestCase
         $this->assertNotSame('Renomeado por outro', $teammate->fresh()->name);
     }
 
-    /**
-     * The FormRequest runs before `$this->authorize()`, and
-     * `UpdateEmailRequest` ignores `auth()->id()` in its unique rule — not the
-     * user in the URL. So an admin posting a teammate's *current* e-mail is
-     * turned away by the uniqueness check at 422, before the policy ever speaks.
-     *
-     * The record is still protected — nothing is written either way, and a
-     * payload that passes validation gets the 403 above. What this pins is that
-     * `ignore(auth()->id())` is only correct while the policy stays self-only.
-     * The day someone lets an admin edit a teammate, that rule starts reporting
-     * a collision against the very row being edited, and this test is where it
-     * shows up.
-     */
-    public function test_validation_answers_before_the_policy_on_a_teammates_own_email(): void
+    public function test_an_admin_cannot_ask_for_a_code_on_a_teammates_account(): void
     {
         $admin = User::factory()->admin()->create();
         $teammate = User::factory()->create(['organization_id' => $admin->organization_id]);
@@ -277,7 +264,7 @@ class ProfileTest extends TestCase
             ->patchJson(route('profile.email.update', $teammate), [
                 'email' => $teammate->email,
             ])
-            ->assertStatus(422);
+            ->assertForbidden();
 
         $this->assertNull($teammate->fresh()->pending_email);
     }
@@ -372,44 +359,34 @@ class ProfileTest extends TestCase
         $this->assertSame($user->email, $user->fresh()->pending_email);
     }
 
-    public function test_it_refuses_an_email_a_teammate_already_uses(): void
-    {
-        $user = User::factory()->create();
-        $teammate = User::factory()->create(['organization_id' => $user->organization_id]);
-
-        $this->actingAs($user)
-            ->patchJson(route('profile.email.update', $user), [
-                'email' => $teammate->email,
-            ])
-            ->assertStatus(422);
-
-        $this->assertNull($user->fresh()->pending_email);
-    }
-
     /**
      * `users` is outside RLS and the e-mail is unique across the whole table, not
      * per organization — it is the login credential, and two identical ones would
-     * make `Auth::attempt` ambiguous. `Rule::unique` queries the table directly,
-     * with no global scope, which is exactly what has to happen here even though
-     * the address belongs to an organization this user cannot see.
+     * make `Auth::attempt` ambiguous. Asking does not say so (`EmailVerificationTest`);
+     * confirming refuses, even though the address belongs to an organization this
+     * user cannot see.
      */
-    public function test_it_refuses_an_email_used_in_another_organization(): void
+    public function test_it_never_confirms_an_email_used_in_another_organization(): void
     {
+        Mail::fake();
         $stranger = User::factory()->create([
             'organization_id' => Organization::factory()->create(),
             'email' => 'disputado@example.com',
         ]);
 
         $user = User::factory()->create();
+        $original = $user->email;
 
         $this->actingAs($user)
-            ->patchJson(route('profile.email.update', $user), [
-                'email' => 'disputado@example.com',
-            ])
+            ->patchJson(route('profile.email.update', $user), ['email' => 'disputado@example.com'])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('profile.email.confirm', $user), ['code' => $user->fresh()->email_confirmation_code])
             ->assertStatus(422);
 
-        $this->assertSame('disputado@example.com', $stranger->fresh()->email);
-        $this->assertNull($user->fresh()->pending_email);
+        $this->assertSame($original, $user->fresh()->email);
+        $this->assertSame('disputado@example.com', User::withoutGlobalScope('organization')->find($stranger->id)->email);
     }
 
     public function test_it_refuses_an_empty_name_or_a_malformed_email(): void

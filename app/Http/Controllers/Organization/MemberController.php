@@ -40,10 +40,12 @@ class MemberController extends Controller
     {
         $this->authorize('manage', $member);
 
-        $update->handle($member, $request->validated());
+        $asked = $update->handle($member, $request->validated());
 
         return response()->json([
-            'message' => 'Integrante atualizado.',
+            'message' => $asked === null
+                ? 'Integrante atualizado.'
+                : 'Integrante atualizado. Enviamos um código para '.$asked.': o e-mail só muda quando a pessoa digitar o código na conta dela.',
             'title' => 'Equipe',
             'updatableSlots' => [MemberList::slot(), NumberList::slot()],
             'closeSidePanel' => true,

@@ -23,10 +23,15 @@
     // $appUser, and no root-run sudo needs a password to do it.
     $artisan = "sudo -u {$appUser} php artisan";
 
-    // `composer install` stays root ($appUser only reads vendor/), but its
-    // post-autoload-dump runs `package:discover`, which writes
-    // bootstrap/cache/{packages,services}.php as root. Handed back right after.
-    $ownWritable = "chown -R {$appUser}:{$appUser} storage bootstrap/cache";
+    // Composer and npm run code that came from the registries — plugins,
+    // install scripts, the whole Vite build — and as root a single bad package
+    // would own the machine, the direct connection's sessions included. So they
+    // run as $appUser too. `-H` gives them that user's home for their caches.
+    $asApp = "sudo -H -u {$appUser}";
+
+    // What they write, handed over first: a tree somebody installed as root
+    // would otherwise refuse the first file. `.env` is not in it, on purpose.
+    $ownWritable = "mkdir -p vendor node_modules public/build && chown -R {$appUser}:{$appUser} vendor node_modules public/build storage bootstrap/cache";
 
     // `envoy run deploy --direct` also updates the direct-connection sidecar.
     // Opt-in, because restarting it reconnects every seller's WhatsApp: worth it
@@ -69,18 +74,18 @@
     cd {{ $appDir }}
 
     echo "==> Installing PHP dependencies"
-    composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
     {{ $ownWritable }}
+    {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
 @endtask
 
 @task('npm', ['on' => 'web'])
     cd {{ $appDir }}
 
     echo "==> Installing Node dependencies"
-    npm ci --prefer-offline
+    {{ $asApp }} npm ci --prefer-offline
 
     echo "==> Compiling assets for production"
-    npm run build
+    {{ $asApp }} npm run build
 @endtask
 
 @task('artisan', ['on' => 'web'])
@@ -161,9 +166,9 @@
     git reset --hard HEAD~1
 
     echo "==> Recompiling assets"
-    composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
     {{ $ownWritable }}
-    npm ci --prefer-offline && npm run build
+    {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+    {{ $asApp }} npm ci --prefer-offline && {{ $asApp }} npm run build
 
     echo "==> Leaving the schema untouched (this project has no down() — see the note above)"
 

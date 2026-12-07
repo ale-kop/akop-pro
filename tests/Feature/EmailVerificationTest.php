@@ -164,20 +164,26 @@ class EmailVerificationTest extends TestCase
         Mail::assertNotQueued(EmailVerificationCode::class);
     }
 
-    public function test_an_address_another_account_holds_is_refused_before_any_code(): void
+    /**
+     * Refusing it here would tell anybody signed in who else has an account.
+     * The code goes to the address, and only its reader can go further.
+     */
+    public function test_asking_for_an_address_another_account_holds_is_answered_like_any_other(): void
     {
         $user = $this->user();
         User::factory()->create(['email' => self::NEW]);
 
         $this->actingAs($user)
             ->patchJson(route('profile.email.update', $user), ['email' => 'Ana.Souza@Example.com'])
-            ->assertStatus(422);
+            ->assertOk()
+            ->assertJsonPath('message', 'Enviamos um código para '.self::NEW.'. Digite-o aqui para confirmar.');
 
-        Mail::assertNotQueued(EmailVerificationCode::class);
+        Mail::assertQueued(EmailVerificationCode::class, fn (EmailVerificationCode $mail) => $mail->hasTo(self::NEW));
+        $this->assertSame(self::OLD, $this->reload($user)->email);
     }
 
     /**
-     * Taken while the code was on its way. Said to the person who just proved
+     * Held by another account, before or while the code was on its way. Said to the person who just proved
      * the inbox, which makes the address theirs to be told about.
      */
     public function test_an_address_taken_while_the_code_travelled_is_refused_and_dropped(): void

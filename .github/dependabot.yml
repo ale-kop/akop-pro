@@ -1,0 +1,12 @@
+# Composer and npm get security updates only, which Dependabot opens by itself
+# once they are switched on in the repository's settings. The actions are listed
+# here because they are pinned by commit, and a pin nobody moves goes stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

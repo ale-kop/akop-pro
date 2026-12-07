@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\ChallengeWhatsappLogin;
+use App\Enums\SupportAction;
 use App\Http\Controllers\Auth\Concerns\ReturnsToTheRequestedPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
+use App\Support\Superadmin\SupportSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -105,11 +107,17 @@ class LoginController extends Controller
         ]);
     }
 
-    public function destroy()
+    public function destroy(Request $request)
     {
+        // Signing out in the middle of a support visit ends the visit, and the
+        // record has to say so while there is still a person to name in it.
+        if (SupportSession::isActive()) {
+            SupportSession::record(SupportAction::Exit, $request);
+        }
+
         Auth::logout();
-        request()->session()->invalidate();
-        request()->session()->regenerateToken();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('login.create');
     }

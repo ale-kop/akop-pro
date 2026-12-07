@@ -1499,7 +1499,7 @@ any user by id. Both verbs share the URI and the form posts to
 `request()->fullUrl()` — `current()` drops the signature.
 
 Because the signature lives in the query string and pages import fonts from a
-third-party origin, `App\Http\Middleware\SetReferrerPolicy` states the policy
+third-party origin, `App\Http\Middleware\SetSecurityHeaders` states the policy
 instead of trusting the browser's default. Error responses that unwind past the
 middleware are stamped by the `Exceptions::respond()` hook in `bootstrap/app.php`.
 
@@ -1508,6 +1508,9 @@ remove the member — binding excludes soft-deleted users, which kills the link.
 
 ## Security
 
+- No JavaScript in a view: no inline `<script>`, no `onclick=`. The content security
+  policy (`SetSecurityHeaders`) does not run it, and nothing but the browser's
+  console says so. A new outside origin is added to that middleware
 - Every model must define `$fillable` — no `$guarded = []` shortcuts
 - Every controller action that mutates data must call `$this->authorize()` or use a Policy
 - Validate all input via Form Request classes — no inline `$request->validate()` in controllers:

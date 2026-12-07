@@ -231,7 +231,10 @@ Route::middleware('auth')->prefix('organization')->name('organization.')->group(
     Route::delete('join-link', [JoinLinkController::class, 'destroy'])->name('join-link.destroy');
 
     Route::get('team/{member}/edit', [MemberController::class, 'editPanel'])->name('members.edit');
-    Route::patch('team/{member}', [MemberController::class, 'update'])->name('members.update');
+    // Throttled: a new address is mailed a code.
+    Route::patch('team/{member}', [MemberController::class, 'update'])
+        ->middleware('throttle:10,1,member-update')
+        ->name('members.update');
     Route::delete('team/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
 
     // No route sets a number's owner. It used to be `numbers.update`, and

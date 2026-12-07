@@ -69,7 +69,8 @@ class GuardSupportSession
         // password on its own; refusing it would mean leaving first for no
         // reason other than that this middleware could not tell the difference.
         'superadmin.support.*',
-        'logout',
+        // Signing out ends the visit with the session.
+        'login.destroy',
         // Reading a conversation somebody shared with the agent. It writes
         // nothing — not to this organization, not to the session — and it is
         // a POST only so that its token travels in the body: recorded below,

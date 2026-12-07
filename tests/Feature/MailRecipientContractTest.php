@@ -31,7 +31,7 @@ class MailRecipientContractTest extends TestCase
             '$previous' => 'the change notice — it goes to the verified address the account is leaving',
         ],
         'app/Actions/Organizations/UpdateMember.php' => [
-            '$previous' => 'the change notice, for a verified address an administrator replaced',
+            '$previous' => 'the change notice, for a verified address an administrator removed',
         ],
         'app/Support/Pulse.php' => [
             '$to' => 'a staff address from config, not a user',

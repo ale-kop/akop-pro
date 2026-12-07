@@ -5,7 +5,7 @@ use App\Http\Middleware\EndRevokedSessions;
 use App\Http\Middleware\GuardSupportSession;
 use App\Http\Middleware\PreventJsonResponseCaching;
 use App\Http\Middleware\SetCurrentOrganization;
-use App\Http\Middleware\SetReferrerPolicy;
+use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\WatchBackgroundWork;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -70,12 +70,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // never fail the request.
         $middleware->appendToGroup('web', WatchBackgroundWork::class);
 
-        // Some of this app's URLs are secrets — a team invitation is a signed
-        // link with the signature in the query string — and the pages rendering
-        // them pull fonts from a third-party origin. Stating the referrer policy
-        // keeps the full URL from travelling in a `Referer`, instead of trusting
-        // every visitor's browser to default to it. See the middleware.
-        $middleware->appendToGroup('web', SetReferrerPolicy::class);
+        // Where a page may load script from, that nobody may frame it, and what
+        // travels in a `Referer` — some of this app's URLs are secrets. See the
+        // middleware.
+        $middleware->appendToGroup('web', SetSecurityHeaders::class);
 
         // Ends a session signed in under a password that has since changed. It
         // compares the hash stored in the session against the user's current one
@@ -106,18 +104,14 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
 
-        // Not every response reaches `SetReferrerPolicy`. Exceptions raised
+        // Not every response reaches `SetSecurityHeaders`. Exceptions raised
         // inside the routing pipeline are converted to responses there and do
         // flow back out through the middleware — a 403 from a policy and a 422
-        // from a FormRequest both keep the header. What escapes is anything that
+        // from a FormRequest both keep the headers. What escapes is anything that
         // unwinds past it, and the one that matters is `AuthenticationException`:
         // the redirect a guest gets, which is where somebody following a stale
         // invitation link ends up. This stamps those.
-        $exceptions->respond(function (Response $response) {
-            $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-
-            return $response;
-        });
+        $exceptions->respond(fn (Response $response) => SetSecurityHeaders::stamp($response));
 
         // Not found => 404, and for an AJAX caller a message rather than a page.
         //

@@ -13,7 +13,7 @@
 
             <section>
                 <h2>1. O serviço</h2>
-                <p>O AKOP Pro é uma plataforma de gestão comercial com apoio de inteligência artificial, projetada para ajudar profissionais e pequenas equipes a acompanhar clientes da prospecção à renovação. O produto está em fase de pré-lançamento — funcionalidades podem mudar antes do lançamento oficial.</p>
+                <p>O AKOP Pro é uma plataforma de gestão comercial com apoio de inteligência artificial, projetada para ajudar profissionais e pequenas equipes a acompanhar clientes da prospecção à renovação. As funcionalidades podem mudar com o tempo.</p>
             </section>
 
             <section>

@@ -271,6 +271,23 @@ class PasswordResetTest extends TestCase
     }
 
     /**
+     * A stranger with an invented token must not learn from the answer whether
+     * the address has an account.
+     */
+    public function test_an_unknown_address_is_answered_like_a_bad_token(): void
+    {
+        $answers = collect([$this->user()->email, 'ninguem@empresa.example'])
+            ->map(fn (string $email) => $this->postJson(route('password.update'), [
+                'token' => 'token-inventado',
+                'email' => $email,
+                'password' => 'senha-nova-forte',
+                'password_confirmation' => 'senha-nova-forte',
+            ])->assertStatus(422)->json());
+
+        $this->assertSame($answers[0], $answers[1]);
+    }
+
+    /**
      * The token belongs to one e-mail. Without this check, anyone who asked for
      * their own link would hold a token usable against somebody else's account.
      */

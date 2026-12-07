@@ -36,9 +36,12 @@ class ResetPasswordController extends Controller
             }
         );
 
+        // One answer for a bad token and for an address with no account, for
+        // the reason `ForgotPasswordController` gives: the broker's own
+        // `passwords.user` would tell a stranger who is a customer here.
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages([
-                'email' => __($status),
+                'email' => __(Password::INVALID_TOKEN),
             ]);
         }
 

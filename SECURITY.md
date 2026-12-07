@@ -1,7 +1,8 @@
 # Security
 
-**Report a vulnerability by e-mail to contato@akop.com.br, never in a public
-issue or pull request.** An issue is public the moment it is opened, and
+**Report a vulnerability in private: through GitHub (Security → Report a
+vulnerability) or by e-mail to contato@akop.com.br, never in a public issue or
+pull request.** An issue is public the moment it is opened, and
 the code in this repository is the code that runs akop.pro, so a report there
 discloses the hole to everybody before it can be closed.
 
