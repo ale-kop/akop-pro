@@ -21,8 +21,7 @@ use Tests\TestCase;
  * `passwords.sent` whether or not an account matched, on purpose (see
  * `ForgotPasswordController`), so `ForgotPasswordRequest` without the trait
  * reported success and sent nothing — for months, to anybody whose keyboard or
- * password manager capitalized a letter. Nothing in the log, nothing in Flare,
- * a green suite: `PasswordResetTest` submitted `$user->email`, which is already
+ * password manager capitalized a letter. Nothing in the log, a green suite: `PasswordResetTest` submitted `$user->email`, which is already
  * lowercase, so it asserted the one casing that could never fail.
  *
  * A missing trait is not reviewable and a list with reasons is, so every

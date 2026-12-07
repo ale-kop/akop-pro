@@ -10,11 +10,8 @@ use RuntimeException;
  * like prose, and an answer missing its required field is unusable and must
  * fail loudly so the job retries instead of storing garbage.
  *
- * **A refusal never carries the answer.** It used to — "invalid JSON: {$raw}" —
- * and the answer is a model's reading of somebody's conversation: on
- * 2026-11-03 four of them reached Flare (error 9552426) holding the summary of
- * a personal chat. An exception
- * message is reported, so it is never where a customer's words or a reading of
+ * **A refusal never carries the answer.** The answer is a model's reading of
+ * somebody's conversation, and an exception message is logged, so it is never where a customer's words or a reading of
  * them goes. What a refusal says instead is the shape — how long, what kind of
  * failure, fenced or prose — which is what tells a reader which of the known
  * ways this breaks it was.

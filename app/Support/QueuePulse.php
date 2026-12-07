@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * *sees* it and still nobody is told. `AnalyzeConversationHistory` leaves its
  * record on `pending`, `poll-slot.js` goes on asking for a result every three seconds,
  * and the salesperson watches a screen that is waiting for a process that no
- * longer exists. Flare stays empty throughout, because nothing threw.
+ * longer exists. The log stays empty throughout, because nothing threw.
  *
  * The beat is written from `Queue::looping` (see `AppServiceProvider`), which
  * fires on every pass of the worker's daemon loop — including the passes where

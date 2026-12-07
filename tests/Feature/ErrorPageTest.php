@@ -23,8 +23,7 @@ use Tests\TestCase;
  * The crash: the render callback ended in `abort(404)`, which throws a fresh
  * NotFoundHttpException from inside `Handler::renderViaCallbacks()`, where
  * nothing catches it. It unwound past the handler into PHP's fatal error
- * handler, and every missing page answered 500. Flare reported it within a day
- * of being wired.
+ * handler, and every missing page answered 500.
  */
 class ErrorPageTest extends TestCase
 {

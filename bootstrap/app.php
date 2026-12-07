@@ -19,7 +19,6 @@ use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
-use Spatie\LaravelFlare\Facades\Flare;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -65,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Neither background process can report its own death: the scheduled
         // checks only speak up when they find something, so a dead cron looks
         // exactly like a quiet week, and a worker that is not running throws
-        // nothing for Flare to catch while briefings sit on `pending` forever.
+        // nothing for the log to hold while briefings sit on `pending` forever.
         // This borrows a clock neither one owns — ordinary web traffic, reading
         // the pulse each of them writes. Two cache reads per request, and it can
         // never fail the request.
@@ -106,22 +105,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-
-        // What actually sends anything to Flare. Installing the package,
-        // publishing its config and setting FLARE_KEY do **not** report a single
-        // exception without this line — the service provider wires the error
-        // page and the tracer, never the reportable callback.
-        //
-        // It shipped missing, and the way that looked is the reason it is worth
-        // a comment: `flare:test` says "key specified", the config resolves, the
-        // dashboard is reachable and empty. An error tracker with nothing in it
-        // reads as an application with no errors, which is the same shape of
-        // silence this app now has three separate guards against.
-        //
-        // `ErrorReportingTest` asserts the report leaves over HTTP rather than
-        // asserting this line is present, because what broke was never the
-        // config — it was the belief that configuring it was enough.
-        Flare::handles($exceptions);
 
         // Not every response reaches `SetReferrerPolicy`. Exceptions raised
         // inside the routing pipeline are converted to responses there and do
@@ -272,8 +255,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // exception's own message — a developer's sentence in the customer's
         // toast). Not gated on debug, for the reason the 404 callback above
         // gives: a branch that only production runs is a branch no test sees.
-        // The trace still goes to the log and to Flare; reporting happens
-        // before rendering and is untouched by this.
+        // The trace still goes to the log; reporting happens before rendering
+        // and is untouched by this.
         //
         // The exclusions are the exceptions that already carry an answer:
         // the framework renders them after the callbacks, and catching them

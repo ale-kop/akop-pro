@@ -49,7 +49,7 @@
             </ul>
 
             <p>
-                Nada disso gera erro: um job que falha aparece no Flare, um worker que não está
+                Nada disso gera erro: um job que falha aparece no log, um worker que não está
                 rodando não levanta exceção nenhuma. É exatamente por isso que este aviso existe.
             </p>
 

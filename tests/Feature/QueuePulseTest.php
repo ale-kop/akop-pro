@@ -21,7 +21,7 @@ use Tests\TestCase;
  * production and nothing said so for weeks. The queue had nothing equivalent,
  * and its version of the outage is worse: a stopped worker leaves a conversation
  * read on `pending`, the screen polls a result that will never be written, and the
- * customer watches it happen while Flare stays empty — because a worker that is
+ * customer watches it happen while the log stays empty — because a worker that is
  * not running never throws.
  *
  * These tests are about absence, which is the hardest thing to keep honest: a

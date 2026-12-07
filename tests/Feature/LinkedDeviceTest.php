@@ -301,7 +301,7 @@ class LinkedDeviceTest extends TestCase
             ->assertSuccessful();
     }
 
-    public function test_an_open_breaker_reaches_flare(): void
+    public function test_an_open_breaker_is_reported(): void
     {
         $seller = $this->seller();
         $device = WhatsappLinkedDevice::create(['user_id' => $seller->id, 'phone' => $seller->whatsapp_number, 'status' => 'connected']);

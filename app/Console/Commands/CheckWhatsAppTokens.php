@@ -314,9 +314,8 @@ class CheckWhatsAppTokens extends Command
     }
 
     /**
-     * Nobody to tell is the outage these alerts exist to announce, so it goes
-     * to Flare rather than to a log line nobody reads. See
-     * {@see AlertHasNoRecipient}.
+     * Nobody to tell is the outage these alerts exist to announce, so it is
+     * reported as an error. See {@see AlertHasNoRecipient}.
      */
     private function reportUnreachable(string $alert, int $organizationId): void
     {

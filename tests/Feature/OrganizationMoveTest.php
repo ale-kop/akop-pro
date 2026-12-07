@@ -444,7 +444,7 @@ class OrganizationMoveTest extends TestCase
 
     /**
      * A move takes the handset across organizations on purpose. Reporting it
-     * as a change of hands would put a false alarm in Flare on every move.
+     * as a change of hands would put a false alarm in the log on every move.
      */
     public function test_a_move_is_not_reported_as_a_handset_changing_hands(): void
     {

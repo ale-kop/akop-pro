@@ -190,7 +190,7 @@ relay path, no encrypt function in the Signal layer. Nothing is disabled,
 because the capability was never built. What the protocol requires it to send
 goes through **one exit** (`src/transport.js`), and that exit is an
 **allowlist**. Anything not on it throws and records `guard_refused`, which
-reaches Flare once.
+reaches Laravel's log once.
 
 | Stanza | Allowed |
 |---|---|
@@ -417,7 +417,7 @@ webhook's do.
 | `created` | Written as an `Interaction` |
 | `duplicate` | Already there: a re-delivery, a history copy, a late decryption |
 | `skipped:device_not_live`, `not_this_device`, `unresolved_lid`, `reserved` | Refused by Laravel |
-| `skipped:malformed`, `unwritable` | A number or a moment no column holds; a value PostgreSQL refused (SQLSTATE class 22), reported to Flare without the message |
+| `skipped:malformed`, `unwritable` | A number or a moment no column holds; a value PostgreSQL refused (SQLSTATE class 22), logged without the message |
 | `skipped:revoke_not_sender`, `edit_not_sender` | A change from the wrong side; see [Deleted for everyone](#deleted-for-everyone) |
 | `undecryptable` | Retries exhausted; a marker row is written |
 | *(counted, not per message)* | Groups, Status and excluded chats, per hour |
@@ -452,7 +452,7 @@ and answering it would lose the message.
   stopped session waits for a person. A contact past five failures in ten
   minutes is sent no more retry receipts until the window moves. The seller's
   own devices are not capped. Tripping ends the socket (never an unlink) and leaves the session
-  `degraded` with `breaker_open` in its trail, which reaches Flare as a
+  `degraded` with `breaker_open` in its trail, which reaches Laravel's log as a
   `LinkedDeviceAlarm`. It does not reconnect: a session failing in a loop is
   the traffic we promised not to produce. `direct:resume {user}` brings it back
   after somebody reads the trail.
@@ -613,7 +613,7 @@ content.
 - **The hourly reconciliation** counts every 1:1 `message` node where it comes
   off the socket, before any routing, deduplicated by (sender, id), and every
   one the handlers gave a state to. A node with no state is a
-  `reconciliation_mismatch`, which `SyncLinkedDevice` reports to Flare once, as
+  `reconciliation_mismatch`, which `SyncLinkedDevice` logs as an error once, as
   it does `guard_refused`.
   The hour belongs to the session, not to a connection: WhatsApp closes a
   healthy socket every ~50 minutes, and a clock restarted on each reconnect
@@ -623,10 +623,10 @@ content.
   it dropped, in their words, with the way back.
 - **Staff see** `direct:status`: ids, states and counts, never a number or a
   name.
-- **Alerts that exist:** `guard_refused`, `reconciliation_mismatch` and
-  `breaker_open` reach Flare; the drain's pulse alerts by mail when it stops;
-  a missed canary reaches Flare once; the upstream watch mails weekly when
-  something changed.
+- **Alerts that exist:** the drain's pulse alerts by mail when it stops, and the
+  upstream watch mails weekly when something changed. `guard_refused`,
+  `reconciliation_mismatch`, `breaker_open` and a missed canary are written once
+  to Laravel's log as errors, and tell nobody on their own.
 
 ## Watching upstream, and the canary
 
@@ -642,7 +642,7 @@ content.
   never a customer. The notice is an approved template, so it is heard only
   because the sidecar knows the template shapes; before that it was dropped as
   an unknown kind and the canary was answered only on days the assistant also
-  wrote free text. `direct:drain` reports `canary_missed` to Flare once when
+  wrote free text. `direct:drain` logs `canary_missed` as an error once when
   fifteen minutes pass unheard. A day with nothing on the agenda sends no
   notice, tests nothing, and is not an alarm. It proves the session stays
   connected and a 1:1 message from an established sender arrives, decrypts and

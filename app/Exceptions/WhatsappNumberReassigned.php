@@ -26,7 +26,7 @@ use RuntimeException;
  * a pairing nobody undid. Refusing would make that stale row permanent and put
  * the fix behind support.
  *
- * So the operation proceeds and this goes to Flare instead. Rare enough that
+ * So the operation proceeds and this is reported instead. Rare enough that
  * one report per occurrence is readable, and specific enough to act on: it
  * names both sides, which is what a support conversation about "my WhatsApp
  * stopped working" needs and cannot otherwise get.

@@ -15,7 +15,7 @@ use Tests\TestCase;
  * the pulse — runs *outside* everything that catches a job's exceptions, so a
  * Redis blip lasting one round trip does not fail a job: it ends the process.
  * Supervisor starts another one, which is the right outcome for an outage and
- * an expensive way to survive a hiccup, and either way it arrives in Flare as
+ * an expensive way to survive a hiccup, and either way it arrives in the log as
  * an application error nobody can act on.
  *
  * What made that reachable is that the retry policy `config/database.php`

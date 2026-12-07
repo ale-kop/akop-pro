@@ -13,8 +13,8 @@ use RuntimeException;
  * token expires, the line goes dark, and the one mail that would have said so
  * was never sent. With e-mail optional and worth something only once verified
  * (`User::mailableAddress()`), an organization whose administrators have no
- * verified address is an ordinary state, not a corrupt one — so it goes to
- * Flare, where somebody at AKOP Pro can reach them another way.
+ * verified address is an ordinary state, not a corrupt one — so it is
+ * logged as an error, for somebody at AKOP Pro to reach them another way.
  */
 class AlertHasNoRecipient extends RuntimeException
 {

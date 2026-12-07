@@ -676,7 +676,7 @@ php artisan tinker --execute="echo config('queue.connections.redis.retry_after')
 ### Neither process can report its own death
 
 A command that never starts throws nothing, and a worker that is not running
-throws nothing either — so Flare stays as empty during either outage as it does
+throws nothing either — so the log stays as empty during either outage as it does
 on a good day. Every check that could have noticed runs *inside* one of the two
 processes and stops with it.
 
@@ -1043,7 +1043,7 @@ changed and `--direct` was not passed; `envoy run direct --direct` then updates
 the sidecar alone, without deploying again.
 
 A session that stopped on its own — the decryption breaker (`breaker_open` in
-Flare), a replaced connection, a reconnect storm — stays stopped until a person
+the log), a replaced connection, a reconnect storm — stays stopped until a person
 reads why (`direct:status`) and runs `php artisan direct:resume {user}`. On
 Mondays, `akop:protocol-upstream --mail` tells the ops inbox when the reference
 project changed a file our client was read from; after reading the diff and
@@ -1268,7 +1268,7 @@ queue worker, a scheduled command and a webhook handler have no request, so
 `app.organization_id` is empty there — and an empty variable matches no policy.
 The failure makes no noise whatsoever: a `find()` returns `null` (reads as "the
 row was deleted") and an `update()` matches zero rows (reads as "saved"). Nothing
-in the log, nothing in Flare.
+in the log.
 
 So a job carries the `organization_id` in its payload — never resolves it by
 loading a model first, which is the read the policy is already blocking — and
@@ -1310,7 +1310,7 @@ Three things back that up, and none of them replaces getting it right:
   Outside production it is `Throw`: the `organization` global scope raises
   `MissingTenantException` instead of filtering nothing, and the bug stops the
   world where a developer is standing. In production it is `Report`: the
-  exception goes to Flare and the query is left to run, so RLS filters it to
+  exception goes to the log and the query is left to run, so RLS filters it to
   nothing exactly as it did before the guard existed.
 
   The asymmetry is the point, and it is **not** the `Model::shouldBeStrict()`
@@ -1328,7 +1328,7 @@ Three things back that up, and none of them replaces getting it right:
   such customer does not get to spend it. There is one today: `artisan tinker`
   raises in production too. A person is at the prompt, and reporting there costs
   twice — they read the empty collection as the state of the database and act on
-  it, and Flare files the session as a product error against nothing. The
+  it, and the log files the session as a product error against nothing. The
   scheduler and the queue worker stay on `Report`, which is why the check is
   `runningConsoleCommand('tinker')` and not `runningInConsole()`.
 
@@ -1553,7 +1553,7 @@ Four things hold it up:
 
 Where a verified address is missing, things degrade rather than break: the
 weekly duplicate report skips that salesperson, the token and silence alerts skip
-that line owner or administrator — and report to Flare (`AlertHasNoRecipient`)
+that line owner or administrator — and log an error (`AlertHasNoRecipient`)
 when neither the line's owner nor any administrator can be reached, because an alert that reaches
 nobody is the outage it exists to announce. Screens that name the account use
 `User::accountLabel()`, which falls back to the handset.
@@ -2930,9 +2930,7 @@ it, each one load-bearing:
 - **The token stays out of our records.** A support visit records every non-GET
   request's path (`GuardSupportSession`), so the token is never in a POST path;
   the open route is in `GuardSupportSession::ALWAYS` so a read-only visit can read
-  a link without unlocking writes. Flare reports the path three ways — `url.full`,
-  `url.path`, `laravel.route.parameters` — and `CensorSignedUrls` covers all
-  three. The server's access log does record the GET path; that is outside what
+  a link without unlocking writes. The server's access log does record the GET path; that is outside what
   this promises, under the same boundary as encryption against infrastructure
   operators.
 - **Resolved like the team join link**: `akop_conversation_share_organization_id`
@@ -5797,7 +5795,7 @@ that SVG is refused on upload.
   plus the relative path, not anywhere `file_get_contents()` or
   `PdfParser::parseFile()` can open. Every local test and dev run passes, because
   `MEDIA_DISK` is the local `media` disk everywhere except production — which is
-  exactly where this broke (a production report, a WhatsApp attachment). Read the
+  exactly where it breaks. Read the
   bytes instead, which works on either driver:
 
   ```php

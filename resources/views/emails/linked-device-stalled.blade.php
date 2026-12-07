@@ -47,7 +47,7 @@
             </ul>
 
             <p>
-                Nada disso gera erro no Flare. No servidor:
+                Nada disso gera erro no log do AKOP Pro. No servidor:
                 <code>supervisorctl status akop-pro-direct</code>, o log em
                 <code>/var/log/akop-pro-direct.log</code> e <code>php artisan direct:status</code>.
             </p>
