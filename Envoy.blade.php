@@ -31,8 +31,7 @@
     // `envoy run deploy --direct` also updates the direct-connection sidecar.
     // Opt-in, because restarting it reconnects every seller's WhatsApp: worth it
     // when `direct-connection/` changed, noise when it did not. `pull` says which.
-    // `--linked`, the pre-rename flag, still works for one release.
-    $direct = (bool) ($direct ?? $linked ?? false);
+    $direct = (bool) ($direct ?? false);
     $directDir = $direct ? $required('ENVOY_DIRECT_DIR').'/app' : null;
     $directUser = $direct ? $required('ENVOY_DIRECT_USER') : null;
 @endsetup

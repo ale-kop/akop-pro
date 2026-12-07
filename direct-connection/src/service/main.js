@@ -7,9 +7,6 @@
 //   AKOP_DIRECT_CONTROL_PORT  loopback port Laravel calls (default 18450)
 //   AKOP_DIRECT_PROXY         host:port of the egress proxy; empty to go out directly
 //   AKOP_DIRECT_LOG_LEVEL     pino level (default info)
-//
-// Each is also read under its pre-rename name, AKOP_LINKED_*, for one release:
-// a server whose supervisor conf still sets those keeps its sessions.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +15,7 @@ import { ControlServer } from './control.js'
 import { Fleet } from './fleet.js'
 import { Revision } from './version.js'
 
-const setting = name => process.env[`AKOP_DIRECT_${name}`] ?? process.env[`AKOP_LINKED_${name}`]
+const setting = name => process.env[`AKOP_DIRECT_${name}`]
 
 const home = setting('HOME') ?? '/opt/akop-direct'
 const port = Number(setting('CONTROL_PORT') ?? 18450)

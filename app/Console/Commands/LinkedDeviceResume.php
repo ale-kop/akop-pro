@@ -15,9 +15,6 @@ use Illuminate\Console\Command;
  */
 class LinkedDeviceResume extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:resume'];
-
     protected $signature = 'direct:resume {user : The id of the seller whose device reconnects}';
 
     protected $description = 'Reconnects a seller’s stopped direct-connection session';

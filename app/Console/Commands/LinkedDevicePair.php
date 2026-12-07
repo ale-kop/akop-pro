@@ -15,9 +15,6 @@ use Illuminate\Console\Command;
  */
 class LinkedDevicePair extends Command
 {
-    /** The pre-rename name, kept for one release so a server's supervisor conf keeps running. */
-    protected $aliases = ['linked:pair'];
-
     protected $signature = 'direct:pair {user : The id of the seller whose login handset is paired}';
 
     protected $description = 'Pairs a seller’s WhatsApp to the direct connection and waits for the phone';
