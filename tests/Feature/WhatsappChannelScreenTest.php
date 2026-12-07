@@ -10,6 +10,7 @@ use App\Models\WhatsappNumber;
 use App\Support\Tenancy;
 use App\View\Components\Profile\WhatsappChannel;
 use App\View\Components\Profile\WhatsappSetup;
+use Illuminate\Support\Facades\Http;
 use Tests\Concerns\AssertsWhatsAppLinks;
 use Tests\Concerns\RefreshesTenantDatabase;
 use Tests\TestCase;
@@ -190,6 +191,24 @@ class WhatsappChannelScreenTest extends TestCase
 
         Tenancy::forget();
         $this->assertNull(User::forWhatsappNumber('5520988880001'));
+    }
+
+    /**
+     * The notice to the old number is sent after the change, which must stand
+     * whether or not Meta takes the message.
+     */
+    public function test_a_refused_notice_does_not_fail_the_disconnection(): void
+    {
+        Http::fake(fn () => Http::response(['error' => ['message' => 'refused', 'code' => 100]], 400));
+
+        $user = $this->pairedSeller();
+
+        $this->actingAs($user)
+            ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
+            ->assertOk();
+
+        Http::assertSentCount(1);
+        $this->assertNull($user->fresh()->whatsapp_number);
     }
 
     /**
