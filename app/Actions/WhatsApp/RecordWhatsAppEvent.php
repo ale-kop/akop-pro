@@ -16,6 +16,8 @@ use App\Support\Tenancy;
 use App\Support\WhatsApp\MessageFingerprint;
 use App\Support\WhatsApp\PhoneNumber;
 use App\Support\WhatsApp\ReservedNumbers;
+use App\Support\WhatsApp\SenderData;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -229,6 +231,16 @@ class RecordWhatsAppEvent
     }
 
     /**
+     * One message's write, on its own. Meta got its 200 before this ran, so a
+     * payload that fails is not sent again: a message the database refuses would
+     * take every one after it, for good.
+     */
+    private function write(WhatsappAccount $account, Closure $write): mixed
+    {
+        return SenderData::write($write, "WhatsApp account {$account->id}");
+    }
+
+    /**
      * Messages received from the customer.
      */
     private function recordMessages(WhatsappAccount $account, ?WhatsappNumber $number, array $value): void
@@ -242,16 +254,16 @@ class RecordWhatsAppEvent
                 continue;
             }
 
-            $customer = $this->customer($account, $number, $from, $names[$from] ?? null);
+            $this->write($account, function () use ($account, $number, $message, $from, $names) {
+                $customer = $this->customer($account, $number, $from, $names[$from] ?? null);
 
-            // The assistant answering a command, echoed onto the salesperson's
-            // own WABA. Their conversation with the bot is not a customer
-            // conversation and has nothing to log against.
-            if (! $customer) {
-                continue;
-            }
-
-            $this->interaction($number, $customer, $message, 'in');
+                // Null is the assistant answering a command, echoed onto the
+                // salesperson's own WABA. Their conversation with the bot is not
+                // a customer conversation and has nothing to log against.
+                if ($customer) {
+                    $this->interaction($number, $customer, $message, 'in');
+                }
+            });
         }
     }
 
@@ -267,14 +279,15 @@ class RecordWhatsAppEvent
                 continue;
             }
 
-            $customer = $this->customer($account, $number, $to);
+            $this->write($account, function () use ($account, $number, $message, $to) {
+                $customer = $this->customer($account, $number, $to);
 
-            // A salesperson typing a command to AKOP Pro from the phone app.
-            if (! $customer) {
-                continue;
-            }
-
-            $this->interaction($number, $customer, $message, 'out');
+                // Null is a salesperson typing a command to AKOP Pro from the
+                // phone app.
+                if ($customer) {
+                    $this->interaction($number, $customer, $message, 'out');
+                }
+            });
         }
     }
 
@@ -373,7 +386,7 @@ class RecordWhatsAppEvent
                     continue;
                 }
 
-                $customer = $this->customer($account, $number, $thread['id']);
+                $customer = $this->write($account, fn () => $this->customer($account, $number, $thread['id']));
 
                 // The whole thread with the assistant, skipped as a unit — this
                 // is the import that pulled the salesperson's conversation with
@@ -390,7 +403,7 @@ class RecordWhatsAppEvent
                         continue;
                     }
 
-                    $this->interaction(
+                    $this->write($account, fn () => $this->interaction(
                         $number,
                         $customer,
                         $message,
@@ -400,7 +413,7 @@ class RecordWhatsAppEvent
                         // media ids are usually already past Meta's seven-day
                         // window. The marker still says what the message was.
                         fetchAttachments: false,
-                    );
+                    ));
                 }
             }
         }
@@ -433,7 +446,7 @@ class RecordWhatsAppEvent
                 continue;
             }
 
-            $this->customer($account, $number, $phone, $state['contact']['full_name'] ?? null);
+            $this->write($account, fn () => $this->customer($account, $number, $phone, $state['contact']['full_name'] ?? null));
         }
     }
 

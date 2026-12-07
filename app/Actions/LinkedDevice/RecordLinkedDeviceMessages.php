@@ -13,7 +13,7 @@ use App\Models\WhatsappLinkedDevice;
 use App\Support\WhatsApp\MessageFingerprint;
 use App\Support\WhatsApp\PhoneNumber;
 use App\Support\WhatsApp\ReservedNumbers;
-use Illuminate\Database\QueryException;
+use App\Support\WhatsApp\SenderData;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +62,7 @@ class RecordLinkedDeviceMessages
         $results = [];
 
         foreach ($rows as $row) {
-            $row = $this->withoutNulBytes($row);
+            $row = SenderData::withoutNulBytes($row);
             [$state, $customer] = $this->answer($device, $row);
             $results[] = ['seq' => (int) $row['seq'], 'state' => $state]
                 // A duplicate too: the drain may have died between writing the
@@ -99,34 +99,11 @@ class RecordLinkedDeviceMessages
             return ['skipped:malformed', null];
         }
 
-        try {
-            return $this->record($device, $row);
-        } catch (QueryException $e) {
-            // SQLSTATE class 22, "data exception": PostgreSQL refused a value.
-            if (! str_starts_with((string) $e->getCode(), '22')) {
-                throw $e;
-            }
-
-            // Never the exception itself: its message carries the bindings,
-            // which are the words of somebody's conversation.
-            report(new RuntimeException("direct-connection row refused by the database on device {$device->id} (SQLSTATE {$e->getCode()})"));
-
-            return ['skipped:unwritable', null];
-        }
-    }
-
-    /**
-     * PostgreSQL stores no NUL: a text column cuts the value there, and the
-     * expression indexes over `metadata` refuse the whole row. No message
-     * needs one, so it goes and the message stays.
-     */
-    private function withoutNulBytes(array $row): array
-    {
-        array_walk_recursive($row, function (&$value) {
-            $value = is_string($value) ? str_replace("\0", '', $value) : $value;
-        });
-
-        return $row;
+        return SenderData::write(
+            fn () => $this->record($device, $row),
+            "direct-connection device {$device->id}",
+            refused: ['skipped:unwritable', null],
+        );
     }
 
     /** A number no phone has, or a moment no timestamp holds. */
