@@ -314,8 +314,8 @@ class PairSellerNumber
      * had signed in should not outlive the pairing. The browser that pressed the
      * button is kept: it is behind a session of the account's own.
      *
-     * The number let go of is told (`AnnounceHandsetChange`): pairing another
-     * one after this finds no previous handset to tell.
+     * The owner is told by mail (`AnnounceHandsetChange`) here and not only on
+     * a replacement: pairing another one after this finds no previous handset.
      */
     public function forget(User $user): void
     {

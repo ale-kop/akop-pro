@@ -10,7 +10,9 @@ use App\Models\WhatsappNumber;
 use App\Support\Tenancy;
 use App\View\Components\Profile\WhatsappChannel;
 use App\View\Components\Profile\WhatsappSetup;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\Concerns\AssertsWhatsAppLinks;
 use Tests\Concerns\RefreshesTenantDatabase;
 use Tests\TestCase;
@@ -194,12 +196,13 @@ class WhatsappChannelScreenTest extends TestCase
     }
 
     /**
-     * The notice to the old number is sent after the change, which must stand
-     * whether or not Meta takes the message.
+     * The mail goes out after the change, which must stand whether or not it
+     * could be queued.
      */
-    public function test_a_refused_notice_does_not_fail_the_disconnection(): void
+    public function test_a_failed_mail_does_not_fail_the_disconnection(): void
     {
-        Http::fake(fn () => Http::response(['error' => ['message' => 'refused', 'code' => 100]], 400));
+        Exceptions::fake();
+        Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('mail is down'));
 
         $user = $this->pairedSeller();
 
@@ -207,8 +210,8 @@ class WhatsappChannelScreenTest extends TestCase
             ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
             ->assertOk();
 
-        Http::assertSentCount(1);
         $this->assertNull($user->fresh()->whatsapp_number);
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     /**

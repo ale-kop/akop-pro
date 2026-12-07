@@ -1453,9 +1453,8 @@ Whoever holds the handset holds the account. Keep all three:
   handset is asked and `TRANSFERIR` answers (`TransferSellerNumber`). `claim()`
   does take it, so it runs only after the webhook has checked or the handset
   has answered.
-- **The number let go of is told** (`AnnounceHandsetChange`), after the commit.
-  It is the one `SendAccessNotice` sent to a number that is not the account's,
-  so its text names no account.
+- **The owner is told by mail** (`AnnounceHandsetChange`), after the commit, and
+  only at a verified address. Never over WhatsApp (owner, 2026-12-07).
 
 `HandsetTakeoverTest` holds them.
 

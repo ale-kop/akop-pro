@@ -2113,18 +2113,11 @@ one (`App\Http\Requests\Concerns\ConfirmsCurrentPassword`):
 They share one counter with the password change (`throttle:5,1,password-check`).
 Limited one by one, each route would be five more guesses a minute.
 
-**The handset let go of is told** (`AnnounceHandsetChange`), on a replacement and on
-a disconnection, in two ways because neither is enough alone:
-
-- a WhatsApp message to the **old** number (`SendAccessNotice` with `to`). It is
-  free-form text, so Meta delivers it only if that number wrote to AKOP Pro in the
-  last 24 hours;
-- a mail to the verified address (`HandsetChanged`), when there is one.
-
-An account with no password has nothing to be asked for, so for it the notice is the
-whole answer. With no verified address either, and the 24h window closed, nothing
-reaches the owner. Closing that takes an approved UTILITY template, which does not
-exist.
+**The owner is told by mail** (`AnnounceHandsetChange`, `HandsetChanged`), on a
+replacement and on a disconnection, at the account's verified address. An account
+without one is not told, and no WhatsApp message goes to the old number (owner,
+2026-12-07). An account with no password has nothing to be asked for, so for it the
+mail is the whole answer.
 
 ### Losing the handset
 

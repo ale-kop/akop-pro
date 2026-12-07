@@ -14,8 +14,8 @@ use Illuminate\Foundation\Queue\Queueable;
  * A line about the account itself, sent to its handset from AKOP Pro's number:
  * the reply to a `LOGIN` code, "novo acesso confirmado" after a sign-in link is
  * redeemed, the answer to `ENCERRAR`,
- * the question and answer of a change of organization, the question before a
- * number is transferred, and the notice to a handset just let go of — each metered under
+ * the question and answer of a change of organization, and the question before
+ * a number is transferred — each metered under
  * the feature it is passed (`AccessNotice` unless told otherwise).
  *
  * The sign-in notice is what answers the weakness the handset sign-in cannot
@@ -61,15 +61,6 @@ class SendAccessNotice implements ShouldQueue
         .'Para entrar de novo, use "Entrar com WhatsApp" no site. '
         .'Se alguém te pediu para mandar um código de LOGIN, não mande: é assim que tentam entrar na sua conta.';
 
-    /**
-     * To the handset an account just let go of (`AnnounceHandsetChange`). Names
-     * no account: the number may have changed hands.
-     */
-    public const HANDSET_CHANGED = 'Este número não entra mais na conta do AKOP Pro em que estava: '
-        .'o celular dela foi trocado ou desconectado agora. Não foi você? '
-        .'Se a conta tem um e-mail confirmado, use "Esqueci minha senha" no site. '
-        .'Se não tem, avise já quem administra a sua equipe.';
-
     public int $timeout = 30;
 
     public int $tries = 3;
@@ -85,21 +76,13 @@ class SendAccessNotice implements ShouldQueue
      */
     public UsageFeature $feature = UsageFeature::AccessNotice;
 
-    /**
-     * A handset other than the account's current one — the one it just let go
-     * of, and nothing else. Null sends to the account's own.
-     */
-    public ?string $to = null;
-
     public function __construct(
         public readonly int $organizationId,
         public readonly int $userId,
         public readonly string $text,
         UsageFeature $feature = UsageFeature::AccessNotice,
-        ?string $to = null,
     ) {
         $this->feature = $feature;
-        $this->to = $to;
 
         $this->onQueue(self::QUEUE);
     }
@@ -117,15 +100,14 @@ class SendAccessNotice implements ShouldQueue
         // Unpaired or removed in the meantime: the handset this was meant for
         // is no longer the account's, and telling it about the account would be
         // telling a stranger.
-        // `to` is the exception, and its text says nothing about the account.
-        if (! $user || ($this->to === null && ! $user->hasVerifiedWhatsapp())) {
+        if (! $user?->hasVerifiedWhatsapp()) {
             return;
         }
 
         // `handle()` and not `from()`: AKOP Pro's own number, never recorded as
         // an Interaction — the hazard `SendAssistantReply` spells out.
         Measured::as($this->feature, fn () => $sender->handle(
-            $this->to ?? $user->whatsapp_number,
+            $user->whatsapp_number,
             $this->text,
             config('services.whatsapp.assistant.phone_number_id'),
             config('services.whatsapp.assistant.token'),

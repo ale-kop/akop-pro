@@ -6,7 +6,6 @@ use App\Actions\Assistant\PairSellerNumber;
 use App\Actions\Assistant\TransferSellerNumber;
 use App\Actions\WhatsApp\RecordAssistantEvent;
 use App\Actions\WhatsApp\RecordWhatsAppEvent;
-use App\Actions\WhatsApp\SendWhatsAppMessage;
 use App\Jobs\HandleAssistantCommand;
 use App\Jobs\ProcessWhatsAppWebhook;
 use App\Jobs\SendAccessNotice;
@@ -17,7 +16,6 @@ use App\Models\User;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappNumber;
 use App\Support\Tenancy;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -193,23 +191,22 @@ class HandsetTakeoverTest extends TestCase
         $this->assertStringNotContainsString('name="current_password"', $this->slots($user));
     }
 
-    // ------------------------------------------------ the number let go of
+    // --------------------------------------------------- telling the owner
 
-    public function test_the_old_number_and_the_address_are_told_when_the_handset_is_replaced(): void
+    public function test_the_owner_is_mailed_when_the_handset_is_replaced(): void
     {
         $user = $this->person();
 
         $this->pairFrom($user, self::OTHER_HANDSET);
 
         $this->assertSame(self::OTHER_HANDSET, $this->reload($user)->whatsapp_number);
-        Queue::assertPushed(SendAccessNotice::class, fn (SendAccessNotice $job) => $job->to === self::HANDSET
-            && $job->text === SendAccessNotice::HANDSET_CHANGED);
+        Queue::assertNotPushed(SendAccessNotice::class);
         Mail::assertQueued(HandsetChanged::class, fn (HandsetChanged $mail) => $mail->hasTo($user->email)
             && $mail->replaced
             && str_contains($mail->render(), 'foi trocado'));
     }
 
-    public function test_they_are_told_when_it_is_disconnected(): void
+    public function test_the_owner_is_mailed_when_it_is_disconnected(): void
     {
         $user = $this->person();
 
@@ -217,7 +214,7 @@ class HandsetTakeoverTest extends TestCase
             ->deleteJson(route('profile.whatsapp.destroy', $user), ['current_password' => 'password'])
             ->assertOk();
 
-        Queue::assertPushed(SendAccessNotice::class, fn (SendAccessNotice $job) => $job->to === self::HANDSET);
+        Queue::assertNotPushed(SendAccessNotice::class);
         Mail::assertQueued(HandsetChanged::class, fn (HandsetChanged $mail) => ! $mail->replaced
             && str_contains($mail->render(), 'foi desconectado'));
     }
@@ -228,7 +225,7 @@ class HandsetTakeoverTest extends TestCase
 
         $this->pairFrom($user, self::OTHER_HANDSET);
 
-        Queue::assertPushed(SendAccessNotice::class, fn (SendAccessNotice $job) => $job->to === self::HANDSET);
+        Queue::assertNotPushed(SendAccessNotice::class);
         Mail::assertNothingQueued();
     }
 
@@ -245,20 +242,6 @@ class HandsetTakeoverTest extends TestCase
         $this->assertSame('552088880001', $this->reload($new)->whatsapp_number);
         Queue::assertNotPushed(SendAccessNotice::class);
         Mail::assertNothingQueued();
-    }
-
-    public function test_the_notice_leaves_for_the_old_number_and_not_the_new_one(): void
-    {
-        Http::fake(fn () => Http::response(['messages' => [['id' => 'wamid.SENT']]]));
-
-        $user = $this->person(['whatsapp_number' => self::OTHER_HANDSET]);
-        Tenancy::forget();
-
-        (new SendAccessNotice($user->organization_id, $user->id, SendAccessNotice::HANDSET_CHANGED, to: self::HANDSET))
-            ->handle(app(SendWhatsAppMessage::class));
-
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['to'] === self::HANDSET);
     }
 
     // ------------------------------------------------------ a forwarded PAREAR
