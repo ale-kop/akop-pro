@@ -15,8 +15,7 @@
     --font-mono:    'Space Mono', ui-monospace, monospace;
     --font-display: 'Hanken Grotesk', system-ui, sans-serif;
 
-    /* Font used EXCLUSIVELY by the public pages (marketing/auth) — PolicyPilot
-       pattern. Do NOT use on internal pages (which use Inter/Hanken Grotesk). */
+    /* Font used EXCLUSIVELY by the public pages (auth/legal). Do NOT use on internal pages (which use Inter/Hanken Grotesk). */
     --font-m:       'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
     /* ── AKOP Pro palette · minimal ───────────────────────
@@ -93,13 +92,12 @@
     --color-lane-red-body:    #fdf2f1;
     --color-lane-red-ink:     #8f2f2b;
 
-    /* ── VIVID palette · public pages (marketing/auth) ────────
-       EXCLUSIVE use for the public landing/auth — "PolicyPilot"
-       visual pattern: brand blue + near-black neutrals + pastels.
+    /* ── VIVID palette · public pages (auth/legal) ────────────
+       EXCLUSIVE use for what a visitor sees: brand blue + near-black
+       neutrals + pastels (celebrate.js borrows three for its confetti).
        Do NOT use on internal pages (which follow the single accent). */
     --color-m-blue:       #1F6FEB;   /* brand blue                 */
     --color-m-blue-deep:  #0B4FD6;   /* brand-deep                 */
-    --color-m-indigo:     #1B63E8;   /* hero gradient blue         */
     --color-m-violet:     #7b5cff;   /* purple (card pastel)       */
     --color-m-lilac:      #a99bff;   /* lilac                      */
     --color-m-lilac-soft: #f2efff;   /* very light lilac backgr.   */
@@ -107,8 +105,6 @@
     --color-m-amber-deep: #f5860a;
     --color-m-amber-soft: #fff3e2;
     --color-m-ink:        #101014;   /* near-black text (ink)      */
-    --color-m-ink-2:      #221d4d;   /* raised surface on dark        */
-    --color-m-text:       #101014;   /* text alias (ink)           */
     --color-m-muted:      #6B7280;   /* secondary text (muted)     */
 
     /* legacy aliases (compat with older styles) */
@@ -172,7 +168,6 @@
     --animate-dots: dots 1.5s steps(4, end) infinite;
 
     --animate-ping: ping 1s var(--ease-out) infinite;
-    --animate-ping-sm: ping-sm 1s var(--ease-out) infinite;
     --animate-ping-once: ping 1s var(--ease-out);
 
     --animate-pulse: pulse 2s var(--ease-in-out) infinite;
@@ -223,17 +218,6 @@
 
     --animate-wiggle: wiggle 1s linear infinite;
     --animate-wiggle-once: wiggle 1s linear;
-
-    /* Hero ambient animations */
-    --animate-badge-float: badge-float 4s ease-in-out infinite;
-    --animate-badge-dot:   badge-dot 2s ease-in-out infinite;
-    --animate-ambient-fade-in: ambient-fade-in 2s ease 0.3s forwards;
-    --animate-orb-1: ambient-fade-in 1.8s ease forwards, orb-drift-1 20s ease-in-out 1.8s infinite;
-    --animate-orb-2: ambient-fade-in 2.2s ease forwards, orb-drift-2 25s ease-in-out 2.2s infinite;
-    --animate-orb-3: ambient-fade-in 2.6s ease forwards, orb-drift-3 18s ease-in-out 2.6s infinite;
-    --animate-fade-up: fade-up 0.6s ease both;
-    --animate-hero-breathe: hero-breathe 12s ease-in-out infinite alternate;
-    --animate-glow-pulse: glow-pulse 4s ease-in-out infinite alternate;
 
     /* App chrome (header condensável) */
     --animate-popover-pop: popover-pop .26s var(--ease);
@@ -292,12 +276,6 @@
         100% { transform: scale(2); opacity: 0; }
     }
 
-    @keyframes ping-sm {
-        0%   { transform: scale(1);   opacity: 1; }
-        80%,
-        100% { transform: scale(1.2); opacity: 0; }
-    }
-
     @keyframes pulse {
         0%,100% { opacity: 1; }
         50%     { opacity: .5; }
@@ -317,26 +295,6 @@
     @keyframes wiggle {
         0%,100% { transform: rotate(-3deg); }
         50%     { transform: rotate(3deg); }
-    }
-
-    @keyframes card-entry {
-        from { opacity: 0; transform: translateY(24px) scale(0.97); }
-        to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    @keyframes card-float {
-        0%,100% { transform: translateY(0); }
-        50%     { transform: translateY(-8px); }
-    }
-
-    @keyframes ring-pulse {
-        0%   { transform: translate(-50%,-50%) scale(0.45); opacity: 0; }
-        15%  { opacity: 0.7; }
-        100% { transform: translate(-50%,-50%) scale(1); opacity: 0; }
-    }
-
-    @keyframes ambient-fade-in {
-        to { opacity: 1; }
     }
 
     @keyframes popover-pop {
@@ -408,49 +366,6 @@
     @keyframes modal-out {
         from { opacity: 1; transform: none; }
         to   { opacity: 0; transform: scale(.95); }
-    }
-
-    @keyframes orb-drift-1 {
-        0%,100% { transform: translate(0,0) scale(1); }
-        35%     { transform: translate(-22px,28px) scale(1.07); }
-        68%     { transform: translate(14px,-16px) scale(0.94); }
-    }
-
-    @keyframes orb-drift-2 {
-        0%,100% { transform: translate(0,0) scale(1); }
-        40%     { transform: translate(24px,-20px) scale(1.09); }
-        72%     { transform: translate(-12px,12px) scale(0.97); }
-    }
-
-    @keyframes orb-drift-3 {
-        0%,100% { transform: translate(0,0); }
-        50%     { transform: translate(-16px,18px); }
-    }
-
-    @keyframes badge-float {
-        0%,100% { transform: translateY(0); }
-        50%     { transform: translateY(-5px); }
-    }
-
-    @keyframes badge-dot {
-        0%,100% { opacity: 1; }
-        50%     { opacity: 0.4; }
-    }
-
-    @keyframes fade-up {
-        from { opacity: 0; transform: translateY(14px); }
-        to   { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes hero-breathe {
-        0%   { opacity: .65; }
-        50%  { opacity: 1; }
-        100% { opacity: .72; }
-    }
-
-    @keyframes glow-pulse {
-        from { opacity: .7; transform: scale(.96); }
-        to   { opacity: 1; transform: scale(1.04); }
     }
 
     @keyframes slide-up {
@@ -657,119 +572,4 @@ dialog::backdrop {
 [data-tooltip]:hover::before,
 [data-tooltip]:hover::after{
     --scale: 1;
-}
-
-/* ── Hero background effects ────────────────────────── */
-
-.hero-grid {
-    background-image:
-        linear-gradient(rgba(109, 43, 126, 0.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(43,76,126,0.07) 1px, transparent 1px);
-    background-size: 28px 28px;
-    mask-image: radial-gradient(ellipse 60% 60% at 62% 40%, black 15%, transparent 60%);
-    -webkit-mask-image: radial-gradient(ellipse 60% 60% at 62% 40%, black 15%, transparent 60%);
-}
-
-/* ── Highlighter underline ───────────────────────────── */
-.mark-highlight {
-    text-decoration: none;
-    padding-bottom: 2px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q25 0 50 5Q75 9 100 3Q125-1 150 5Q175 9 200 4L200 10Q175 14 150 9Q125 5 100 10Q75 14 50 9Q25 5 0 10Z' fill='%23D95F02' opacity='0.35'/%3E%3C/svg%3E");
-    background-position: 0 100%;
-    background-size: 100% 10px;
-    background-repeat: no-repeat;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-}
-
-/* ── CTA Aurora effects ─────────────────────────────── */
-
-/* Diffuse glow trail behind the button */
-.cta-glow {
-    @apply absolute -inset-3 rounded-2xl pointer-events-none;
-    background: conic-gradient(
-        from 0deg,
-        transparent 0%,
-        transparent 70%,
-        rgba(124,58,237,0.25) 80%,
-        rgba(99,102,241,0.15) 85%,
-        transparent 95%,
-        transparent 100%
-    );
-    filter: blur(10px);
-    animation: spin 3s linear infinite;
-}
-
-/* Border beam container */
-.cta-ring {
-    @apply absolute -inset-0.5 rounded-xl overflow-hidden pointer-events-none;
-}
-/* Spinning beam — narrow bright spot */
-.cta-ring::before {
-    content: '';
-    @apply absolute;
-    inset: -50%;
-    background: conic-gradient(
-        from 0deg,
-        transparent 0%,
-        transparent 72%,
-        #a78bfa 78%,
-        #c4b5fd 80%,
-        #fff 81%,
-        #c4b5fd 82%,
-        #a78bfa 84%,
-        transparent 90%,
-        transparent 100%
-    );
-    animation: spin 3s linear infinite;
-}
-
-/* ── Glow Button (reusable component) ──────────────────
-   Usa @property para animar o ângulo do conic-gradient
-   de forma nativa (sem rotacionar o elemento inteiro).
-   Paleta: accent #D95F02 → brand #144A6E → violeta
-────────────────────────────────────────────────────── */
-
-@property --glow-angle {
-    syntax: '<angle>';
-    initial-value: 0deg;
-    inherits: false;
-}
-
-@keyframes glow-btn-spin {
-    to { --glow-angle: 360deg; }
-}
-
-.glow-btn-wrapper {
-    position: relative;
-}
-
-/* Bloom suave atrás do botão */
-.glow-btn-bloom {
-    position: absolute;
-    inset: 3px;
-    border-radius: 18px;
-    background: conic-gradient(
-        from var(--glow-angle),
-        #02d938 0%,
-        #407da5 35%,
-        #6366f1 65%,
-        #02d938 100%
-    );
-    filter: blur(14px);
-    opacity: 0.55;
-    animation: glow-btn-spin 4s linear infinite;
-    pointer-events: none;
-}
-
-/* Borda animada — 2px visível em volta do inner */
-.glow-btn-ring {
-    background: conic-gradient(
-        from var(--glow-angle),
-        #02d958 0%,
-        #287cb4 35%,
-        #818cf8 65%,
-        #02d958 100%
-    );
-    animation: glow-btn-spin 4s linear infinite;
 }

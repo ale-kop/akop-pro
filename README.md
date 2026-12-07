@@ -55,7 +55,7 @@ is the map of what does not exist yet at all.
 2. **[Proactive notices](docs-and-specs/proactive-notices.md)** — live; "What is
    left" holds the reading of the numbers from 2026-11-22.
 3. **[Billing](docs-and-specs/billing.md)** — priced per connected WhatsApp
-   number and on the landing page, nothing charged yet. No seats, no billing on
+   number, nothing charged yet. No seats, no billing on
    `cost_micros`. `usage_events.user_id` names the seller; older rows a queue
    ran carry a null. Checkout is what is open.
 
@@ -1666,7 +1666,7 @@ uses AKOP Pro.
 ### Changing organization — from the handset, join first
 
 A person belongs to one organization. Somebody who already has an account — a
-test, a mistake, a bare `ENTRAR` from the landing page — and is then invited to a
+test, a mistake, a bare `ENTRAR` from the sign-up page — and is then invited to a
 real team sends that team's `ENTRAR <código>` from the same handset:
 
 ```
@@ -5248,6 +5248,14 @@ test puts in its mouth:
 
 ### Layout
 
+What a visitor can reach is the sign-in pages (`<x-layouts.auth>`), a link
+somebody sent them, and three legal documents (`<x-layouts.legal>`):
+`/privacy-policy`, `/terms-of-use` and `/data-deletion`. Those three paths are
+registered in Meta's console for App Review, so they do not change
+(`PublicPagesTest`), and `<x-legal-links>` puts them in the footer of both
+layouts. There is no marketing site here: `/` sends a visitor to sign in and
+somebody signed in to their own home.
+
 All authenticated pages use `<x-layouts.layout>`. The layout automatically provides:
 
 - **`#app-header`** — a permanently transparent `fixed` bar pinned to the top of the viewport; nothing in it ever moves or reacts to scroll (Basecamp-style, not a header that condenses). One grid holds the Menu trigger (`#menu-toggle-button`) on the left, the brand mark (`#brand-mark`) in the middle and the account on the right, plus their popovers (native `popover` elements — see "One menu" under the front-end modules) and the background color (wash) picker, persisted to `localStorage`. Menu and the brand mark both open the menu popover. A notifications bell used to sit beside the account, opening three hardcoded notifications about customers nobody had ("Aklimar abriu sua proposta pela 2ª vez") on every account; it was removed rather than left as a mock, and comes back when something real fills it.
@@ -5255,7 +5263,7 @@ All authenticated pages use `<x-layouts.layout>`. The layout automatically provi
 - **`[data-page-scroll]`** — the only thing that scrolls. The window never does (`overflow-hidden` on body), so the scrollbar runs beside the content alone, from the row down. Anything that listens for scroll listens here (`section-nav.js`), and `sticky` or `scroll-mt-*` inside a page measures from the bottom of the row, not from the viewport. It and the row's wrapper both carry `[scrollbar-gutter:stable]`: the column is centered inside this container, and without the same reservation on the row, the 3px scrollbar left the row 1.5px to the right of the content under it.
 
   This replaced a brand mark that glided from the header down into the row as the page scrolled, while the row slid up under the header (`header.js`'s `initScrollDock()`, with Menu painted beneath the row). Keyboard scrolling (PageDown, Space) needs focus inside the content first, and a phone browser does not hide its address bar for an inner scroller — the two known costs of the change.
-- **`#alert-modal`** — global alert dialog (singleton `Modal`), the `<x-alert-modal>` component; the auth and marketing layouts render it too, since every AJAX error is reported through it
+- **`#alert-modal`** — global alert dialog (singleton `Modal`), the `<x-alert-modal>` component; the auth layout renders it too, since every AJAX error is reported through it
 - **`#main-modal`** — global AJAX-content dialog (singleton `Modal`), used for content that does not need a page of its own — e.g. `profile.edit`'s account-settings form, opened from the header's account popover
 - **`#toast-container`** — toast notifications (singleton `Toast`)
 - **`#side-panel`** — generic slide-in panel, content loaded via AJAX or drawn open by the server (the layout's `panel` slot) — e.g. a customer (`customers.panel`), the only place a customer is shown
@@ -5572,7 +5580,7 @@ whose top edge is the bottom of the breadcrumb row, so the bar docks below the
 row without having to know how wide the container is. `-mx-card` cancels
 `main`'s own padding to reach its edges, and the inner `px-card` puts the text
 back in line with the content underneath. `components/toast-bar.blade.php` is one
-component for all three layouts; sign-in and the landing page have no navbar to
+component for both layouts that post; the sign-in pages have no navbar to
 dock under, so they pass `variant="standalone"` and get the same bar pinned to
 the top of the viewport.
 
@@ -5624,7 +5632,7 @@ unimported files, second copies of a live module, code built on a package that
 is not installed, and an editor imported on every page that no screen renders.
 
 **Registered modules** (`globalModules`, re-initialized after a slot update):
-`toggle`, `formSubmit`, `sidePanel`, `formControls`, `header`, `marketingNav`,
+`toggle`, `formSubmit`, `sidePanel`, `formControls`, `header`,
 `smartSelect`, `avatar`, `inlineEdit`, `whatsappSignup`, `pollSlot`,
 `executeFilters`, `sectionNav`, `autoSubmit`, `copyText`,
 `whatsappLogin`, `companyPicker`, `stepProgress`, `mask`. `app.js` also imports
@@ -5672,7 +5680,6 @@ All JS hooks use the `data-ak-*` prefix. Internal component slots (`data-spinner
 | `data-ak-tag-toggle` | `form-controls.js` | Selectable chips |
 | `data-ak-dropzone` | `form-controls.js` | Drag-and-drop area of `<x-forms.file>` |
 | `data-ak-segmented` | — | State of `<x-forms.segmented>` (CSS only, no module) |
-| `data-ak-marketing-nav` | `marketing-nav.js` | Public pages navigation |
 | `data-ak-mask="phone"` | `mask.js` | Input mask, no package behind it: `phone` (20) 99999-8888, `whatsapp` +55 (20) 99999-8888 (keeps the country code the webhook matches on; never cuts a longer foreign number), `cpf`, `cnpj` (alphanumeric, as Receita Federal issues since 2026), `document` (CPF or CNPJ), `cep`, `date`, `time` (text fields only — a native `type="date"`/`"time"` keeps its picker), `money`; any other value with `9` (digit) or `A` (letter or digit) is a pattern. `x-forms.inline-edit` takes it as `mask`, and shows the stored value through it. The server strips punctuation where it matters, so a mask only shapes the screen |
 
 

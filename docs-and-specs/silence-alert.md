@@ -2,7 +2,7 @@
 
 **Status: open** — a product feature, not technical debt.
 
-It is item 02 on the landing page and priority 1 of the OPC framework: *detect
+It is priority 1 of the OPC framework: *detect
 cooling-off patterns before the customer disappears — a drop in response speed, a
 change in tone, time without contact — and warn in time to react*. Anchored in the
 product's thesis: a customer does not leave over price, they leave because they

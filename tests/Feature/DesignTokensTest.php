@@ -36,7 +36,7 @@ class DesignTokensTest extends TestCase
         'canvas', 'surface', 'raised', 'cream', 'brand', 'done',
         'ink', 'body', 'muted', 'faint', 'meta',
         'line', 'accent', 'good', 'bad', 'hot',
-        'm-ink', 'm-text', 'm-muted', 'm-blue', 'm-indigo', 'm-violet',
+        'm-ink', 'm-muted', 'm-blue', 'm-violet',
         'm-lilac', 'm-amber',
     ];
 

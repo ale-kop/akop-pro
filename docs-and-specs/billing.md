@@ -1,6 +1,6 @@
 # Billing
 
-**Status: prices decided and on the landing page; nothing is charged yet.**
+**Status: prices decided; nothing is charged yet.**
 The first paying organizations get their plan assigned by hand. No meter, no
 checkout and no invoice exist, and none should be built before there is
 somebody to invoice. This replaces "an allowance of AI actions" (decided
@@ -9,8 +9,7 @@ somebody to invoice. This replaces "an allowance of AI actions" (decided
 ## What is decided
 
 **The price follows the connected WhatsApp numbers, never the features or the
-people** (`marketing/landing.blade.php`, `#planos`; `PublicPagesTest` pins the
-numbers):
+people**. This table is the only place the prices are written:
 
 | Plan | Numbers | Monthly | Annual |
 |---|---|---|---|
@@ -24,8 +23,8 @@ numbers):
 - **Web users are unlimited, and every plan has every feature.**
 - **A number is a person.** Each seller signs in from their own handset and
   that handset is their line, so "1 / 2 / 5 pessoas" and "1 / 2 / 5 números"
-  are the same count. The landing says numbers; the extra number is a line
-  on the Equipe card rather than a card of its own.
+  are the same count. The extra number is an addition to Equipe, not a plan of
+  its own.
 - **Three or four people buy Equipe.** Dupla plus extra numbers is not
   offered: the extra price starts at the 6th.
 - **Why numbers.** The assistant answers from AKOP Pro's own number to each

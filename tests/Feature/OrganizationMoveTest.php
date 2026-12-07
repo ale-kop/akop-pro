@@ -39,7 +39,7 @@ use Tests\TestCase;
  *
  * One person, one organization — so this is the remedy for the commonest
  * mistake once the doors close: somebody who was invited, found the product
- * through the landing page instead of the link, and founded an organization of
+ * through the sign-up page instead of the link, and founded an organization of
  * their own. What is held hardest is the order (join first, remove second: two
  * accounts on failure, never zero) and the rule for leaving.
  */

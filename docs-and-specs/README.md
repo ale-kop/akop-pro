@@ -16,7 +16,7 @@ reasoning from the code.
 |---|---|
 | [Silence alert](silence-alert.md) | Open — product feature |
 | [Mixed WhatsApp business portfolios](mixed-whatsapp-portfolios.md) | Open, no longer growing — Embedded Signup only renews since 2026-11-28 |
-| [Billing](billing.md) | Prices decided and on the landing; nothing charged yet. Per-seller attribution built 2026-11-10; checkout open |
+| [Billing](billing.md) | Prices decided; nothing charged yet. Per-seller attribution built 2026-11-10; checkout open |
 | [Calendar sync — Google & Outlook](calendar-sync.md) | Open — product feature |
 | [Read-only MCP server (Claude, ChatGPT)](mcp-spec.md) | Draft 2026-09-28 — awaiting review |
 | [One customer ficha — phase 1](customer-ficha.md) | Phase 1 closed 2026-11-07: context assembly kept, durable facts retired; kept for a second attempt on sales conversations |

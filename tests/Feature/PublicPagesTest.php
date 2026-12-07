@@ -11,7 +11,7 @@ use Tests\TestCase;
  * Everything a visitor reaches before logging in. None of it has a controller
  * worth testing — the point is that the Blade compiles and the layout renders,
  * which is exactly what nothing else in the suite touches: a broken component
- * on the landing page or on the privacy policy would only show up in front of
+ * on the sign-in page or on the privacy policy would only show up in front of
  * whoever Meta's App Review sent there.
  */
 class PublicPagesTest extends TestCase
@@ -24,14 +24,13 @@ class PublicPagesTest extends TestCase
     public static function guestPageProvider(): array
     {
         return [
-            'landing' => ['home'],
             'login' => ['login.create'],
             'register' => ['register.create'],
             'forgot password' => ['password.request'],
             // Required by App Review, and linked from Meta's own console.
-            'privacy policy' => ['marketing.privacy'],
-            'terms of use' => ['marketing.terms'],
-            'data deletion' => ['marketing.data-deletion'],
+            'privacy policy' => ['legal.privacy'],
+            'terms of use' => ['legal.terms'],
+            'data deletion' => ['legal.data-deletion'],
         ];
     }
 
@@ -42,29 +41,6 @@ class PublicPagesTest extends TestCase
     }
 
     /**
-     * The positioning is "you talk, your CRM updates itself". The old "second
-     * brain" line sat in three places — the hero, the page title and the meta
-     * description — and the description is the one nobody sees on the page.
-     */
-    public function test_the_landing_says_the_crm_updates_itself_and_not_second_brain(): void
-    {
-        $html = $this->get(route('home'))->assertOk()->getContent();
-        $text = strip_tags($html);
-
-        $this->assertStringContainsString('Você conversa.', $text);
-        $this->assertStringContainsString('Seu CRM se atualiza.', $text);
-        $this->assertStringContainsString('<title>AKOP Pro — Você conversa, seu CRM se atualiza</title>', $html);
-        $this->assertStringNotContainsStringIgnoringCase('cérebro', $html);
-    }
-
-    /**
-     * Money on a public page: the annual price is the monthly one for ten
-     * months, and the FAQ says "paga 10 meses" from the same variable, so the
-     * page cannot quote two different deals. The old per-seat ladder going
-     * away is asserted too — it was what the page said for weeks after the
-     * pricing had been decided otherwise.
-     */
-    /**
      * The public pages describe the connection that exists: the direct connection, a
      * linked device, for a WhatsApp Business app and a personal WhatsApp alike
      * (owner, 2026-11-28). The Chrome extension was removed on 2026-10-28 and
@@ -73,35 +49,17 @@ class PublicPagesTest extends TestCase
      */
     public function test_the_public_pages_describe_the_linked_device_connection(): void
     {
-        $landing = $this->get(route('home'))->assertOk()->getContent();
-        $privacy = $this->get(route('marketing.privacy'))->assertOk()->getContent();
-        $deletion = $this->get(route('marketing.data-deletion'))->assertOk()->getContent();
+        $privacy = $this->get(route('legal.privacy'))->assertOk()->getContent();
+        $deletion = $this->get(route('legal.data-deletion'))->assertOk()->getContent();
 
-        foreach ([$landing, $privacy, $deletion] as $page) {
+        foreach ([$privacy, $deletion] as $page) {
             $this->assertStringNotContainsStringIgnoringCase('extensão para Chrome', $page);
             $this->assertStringNotContainsString('integração oficial do WhatsApp Business', $page);
         }
 
-        $this->assertStringContainsString('sem precisar de conta no Facebook', $landing);
         $this->assertStringContainsString('O seu WhatsApp conectado como aparelho', $privacy);
         $this->assertStringContainsString('não é oficial do WhatsApp', $privacy);
         $this->assertStringContainsString('WhatsApp conectado como aparelho', $deletion);
-    }
-
-    public function test_the_landing_prices_each_plan_monthly_and_annually(): void
-    {
-        $text = strip_tags($this->get(route('home'))->assertOk()->getContent());
-
-        foreach (['R$99/mês', 'R$990/ano', 'R$179/mês', 'R$1.790/ano', 'R$390/mês', 'R$3.900/ano', '+R$69/mês', '+R$690/ano', 'a partir do 6º', 'paga 10 meses e usa 12'] as $expected) {
-            $this->assertStringContainsString($expected, $text);
-        }
-
-        // The previous ladders: 89 / 157 / +59 from the 3rd, and the 190 bundle of up to 3 numbers.
-        foreach (['R$89/mês', 'R$157/mês', 'R$59/mês', 'R$190/mês', 'R$8.900'] as $retired) {
-            $this->assertStringNotContainsString($retired, $text);
-        }
-
-        $this->assertStringNotContainsString('Pro Equipe', $text);
     }
 
     /**
@@ -150,16 +108,36 @@ class PublicPagesTest extends TestCase
         );
     }
 
-    /**
-     * The landing is at `/`, and so is the app: someone already logged in goes
-     * to their own profile instead of reading the sales pitch again.
-     */
-    public function test_the_landing_sends_a_logged_in_user_to_their_profile(): void
+    /** There is no page at `/`: it leads to the one that applies. */
+    public function test_the_root_leads_a_visitor_to_sign_in_and_a_person_to_their_profile(): void
     {
+        $this->get('/')->assertRedirect(route('login.create'));
+
         $user = User::factory()->create();
 
-        $this->actingAs($user)
-            ->get(route('home'))
-            ->assertRedirect(route('profile.show', $user));
+        $this->actingAs($user)->get('/')->assertRedirect(route('profile.show', $user));
+    }
+
+    /**
+     * Written out rather than through `route()`: these addresses are registered
+     * in Meta's console, and a renamed path would break them with the suite green.
+     */
+    public function test_the_addresses_registered_with_meta_answer(): void
+    {
+        foreach (['/privacy-policy', '/terms-of-use', '/data-deletion'] as $path) {
+            $this->get($path)->assertOk();
+        }
+    }
+
+    /** Nothing else leads to them now, and a visitor must be able to read them before signing up. */
+    public function test_the_sign_in_and_sign_up_pages_link_to_the_legal_ones(): void
+    {
+        foreach (['login.create', 'register.create'] as $page) {
+            $response = $this->get(route($page))->assertOk();
+
+            foreach (['legal.privacy', 'legal.terms', 'legal.data-deletion'] as $legal) {
+                $response->assertSee('href="'.route($legal).'"', false);
+            }
+        }
     }
 }
