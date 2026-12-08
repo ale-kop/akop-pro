@@ -3,7 +3,8 @@
     ENVOY_HOST (an SSH host or alias), ENVOY_APP_DIR (the Laravel release on
     it) and, for the direct connection, ENVOY_DIRECT_DIR (the sidecar's home)
     and ENVOY_DIRECT_USER (its service user). ENVOY_APP_USER is the user
-    php-fpm runs as, www-data unless set.
+    php-fpm runs as, www-data unless set. ENVOY_REPOSITORY is where root
+    fetches from, for a fork; the server needs no credential for this one.
 --}}
 @servers(['web' => getenv('ENVOY_HOST') ?: 'set-ENVOY_HOST'])
 
@@ -41,11 +42,22 @@
     // root's with $appUser's group.
     $handOver = "chown -R --from=root:root {$appUser}:{$appUser} .";
 
+    // What root itself installs (the supervisor configuration, the sidecar) is
+    // fetched from the repository into a folder only root can write, never
+    // taken from $appDir: $appUser can write there, and a program planted in a
+    // supervisor file runs as root. It leaves the path in `$src`, and the folder
+    // goes when the task ends.
+    $repository = getenv('ENVOY_REPOSITORY') ?: 'https://github.com/ale-kop/akop-pro.git';
+    $checkout = "src=\$(mktemp -d) && trap 'rm -rf \"\$src\"' EXIT"
+        ." && git clone --quiet --depth 1 --branch {$branch} {$repository} \"\$src/repo\""
+        .' || { echo "==> ERROR: could not fetch the repository"; exit 1; }';
+
     // `envoy run deploy --direct` also updates the direct-connection sidecar.
     // Opt-in, because restarting it reconnects every seller's WhatsApp: worth it
     // when `direct-connection/` changed, noise when it did not. `pull` says which.
     $direct = (bool) ($direct ?? false);
-    $directDir = $direct ? $required('ENVOY_DIRECT_DIR').'/app' : null;
+    $directHome = $direct ? $required('ENVOY_DIRECT_DIR') : null;
+    $directDir = $direct ? $directHome.'/app' : null;
     $directUser = $direct ? $required('ENVOY_DIRECT_USER') : null;
 @endsetup
 
@@ -121,23 +133,38 @@
 @endtask
 
 {{--
-    The direct-connection sidecar: the README's install, run as root, then a restart.
+    The direct-connection sidecar, installed or updated as root, then restarted.
 
-    The same order the README gives, and each step depends on the last — the
-    rsync leaves `node_modules` alone, `npm ci` rebuilds it as root (the
-    sidecar's user has no route to the registry), and the ownership comes
-    last, or the program cannot read its own code and supervisor answers
-    `spawn error`. Sessions live beside app/, outside what the rsync touches,
-    so nobody is unpaired.
+    It is built whole in root's own checkout — `npm ci` runs as root because
+    the sidecar's user has no route to the registry — and given its ownership
+    there, or the program cannot read its own code and supervisor answers
+    `spawn error`. Only then is it copied over app/. Sessions live beside app/,
+    outside what the rsync touches, so nobody is unpaired.
+
+    The sidecar's home is root's, group-writable and sticky (1770): the service
+    still creates its own files there, and cannot rename app/ away and leave a
+    folder or a link of its own for root to write through. An app/ that is not
+    root's own folder is refused for the same reason.
 --}}
 @task('direct', ['on' => 'web'])
     @if ($direct)
         echo "==> Updating the direct-connection sidecar"
-        rsync -a --delete --exclude node_modules --exclude test {{ $appDir }}/direct-connection/ {{ $directDir }}/ \
-            && cd {{ $directDir }} \
+        {{ $checkout }}
+
+        chown root:{{ $directUser }} {{ $directHome }}
+        chmod 1770 {{ $directHome }}
+        mkdir {{ $directDir }} 2>/dev/null || true
+        if [ "$(stat -c '%U %F' {{ $directDir }})" != "root directory" ]; then
+            echo "==> ERROR: {{ $directDir }} is not root's own folder. Find out who replaced it before going on."
+            exit 1
+        fi
+
+        cd "$src/repo/direct-connection" \
+            && rm -rf test \
             && npm ci --ignore-scripts --omit=dev \
-            && chown -R root:{{ $directUser }} {{ $directDir }} \
-            && chmod -R u=rwX,g=rX,o= {{ $directDir }} \
+            && chown -R root:{{ $directUser }} . \
+            && chmod -R u=rwX,g=rX,o= . \
+            && rsync -a --delete ./ {{ $directDir }}/ \
             && supervisorctl restart akop-pro-direct \
             || { echo "==> ERROR: the sidecar was not updated — see the step above"; exit 1; }
 
@@ -220,9 +247,11 @@
 
 {{-- Outside the 'deploy' story: run manually (envoy run supervisor) only when the .conf changes. --}}
 @task('supervisor', ['on' => 'web'])
-    echo "==> Publishing supervisor configuration"
+    echo "==> Publishing supervisor configuration from {{ $branch }}"
+    {{ $checkout }}
     sed -e "s#__APP_DIR__#{{ $appDir }}#g" -e "s#__APP_USER__#{{ $appUser }}#g" \
-        {{ $appDir }}/deploy/supervisor/akop-pro-queue.conf | sudo tee /etc/supervisor/conf.d/akop-pro-queue.conf > /dev/null
+        "$src/repo/deploy/supervisor/akop-pro-queue.conf" > "$src/akop-pro-queue.conf"
+    install -m 0644 "$src/akop-pro-queue.conf" /etc/supervisor/conf.d/akop-pro-queue.conf
 
     echo "==> Reloading supervisor"
     sudo supervisorctl reread

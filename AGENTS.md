@@ -129,6 +129,13 @@ The owner authorizes this delivery workflow without further confirmation
    deployed. The agent's workflow ends at green CI, with a notice that the
    changes are ready for the owner to deploy.
 
+**On the server, root stays out of the app's folder**, because the app's user can
+write all of it: root runs nothing from there (git included), installs nothing
+from there and writes no log there. A task in `Envoy.blade.php` that enters the
+folder runs each command through `$asApp` or `$artisan`; one that installs
+something as root takes it from `$checkout`. `DeployScriptTest` holds it, and the
+README has the reasons, under "Root stays out of the app's folder".
+
 ```bash
 composer dev          # serve + queue + pail + vite in parallel
 composer test         # phpunit (via php artisan test)
