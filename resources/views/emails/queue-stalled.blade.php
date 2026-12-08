@@ -56,7 +56,7 @@
             <p>
                 No servidor: <code>supervisorctl status akop-pro:*</code> e, se estiver de pé,
                 <code>php artisan queue:failed</code> e o log em
-                <code>storage/logs/queue-worker.log</code>.
+                <code>/var/log/akop-pro-queue.log</code>.
             </p>
 
             <div class="meta">

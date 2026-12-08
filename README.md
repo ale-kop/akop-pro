@@ -183,7 +183,30 @@ of your own machine.
 environment: `ENVOY_HOST`, `ENVOY_APP_DIR`, and for the direct connection
 `ENVOY_DIRECT_DIR` and `ENVOY_DIRECT_USER` (`ENVOY_APP_USER` defaults to
 `www-data`). `envoy run deploy` ships the application; `--direct` also updates
-the sidecar.
+the sidecar. A fork sets `ENVOY_REPOSITORY` too.
+
+### Root stays out of the app's folder
+
+The deploy's SSH session is root, and the app's folder belongs to the user
+php-fpm runs as. So whoever breaks into the app can rewrite anything in it, and
+anything root runs, reads as configuration or writes there hands them the
+machine. Four rules keep the two apart, and `DeployScriptTest` holds the ones
+that live in this repository:
+
+- **Root runs nothing from that folder**: not artisan, Composer or npm, and not
+  git or a coding agent either, which obey the hooks and settings they find in
+  it. By hand it is `sudo -H -u www-data …`. The scheduler is in www-data's
+  crontab, never root's.
+- **What root installs, it fetches itself.** The supervisor configuration and the
+  sidecar come from a fresh clone of the repository in a folder only root can
+  write, so they follow the branch on GitHub and not what is deployed.
+- **Root writes no log there.** supervisord opens its logs as root and follows a
+  link, so they live in `/var/log`.
+- **Certificates are renewed without it.** Certbot's `webroot` method has root
+  create folders under `public/`; use `--nginx` instead.
+
+The same holds for every other site that runs as the same user on the machine: a
+break-in to one is a break-in to all of them.
 
 ## PostgreSQL setup (deployment)
 
@@ -608,9 +631,9 @@ every code change and is not process-supervised).
 
 Config lives at
 [`deploy/supervisor/akop-pro-queue.conf`](deploy/supervisor/akop-pro-queue.conf).
-`envoy run supervisor` copies it into `/etc/supervisor/conf.d/` and reloads —
-run it **only when the `.conf` changes**, it is deliberately outside the deploy
-story:
+`envoy run supervisor` takes it from `main` on GitHub, writes it into
+`/etc/supervisor/conf.d/` and reloads — run it **only when the `.conf` changes**,
+it is deliberately outside the deploy story:
 
 ```bash
 supervisorctl reread
@@ -848,14 +871,15 @@ which is what gets it retried.
 
 ## Logs
 
-Three files in `storage/logs`, written by two different things, and none of
-them is rotated by default.
+Written by two different things, in two places.
 
 | File | Written by | Rotates |
 |---|---|---|
-| `laravel.log` | the app, through the `stack` → `single` channel | **no** |
-| `queue-worker.log` | supervisord, from `akop-pro-queue`'s stdout | no |
-| `queue-webhooks.log` | supervisord, from `akop-pro-webhooks`'s stdout | no |
+| `storage/logs/laravel.log` | the app, through the `stack` → `single` channel | **no** |
+| `/var/log/akop-pro-queue.log` | supervisord, from `akop-pro-queue`'s stdout | at 50 MB |
+| `/var/log/akop-pro-webhooks.log` | supervisord, from `akop-pro-webhooks`'s stdout | at 50 MB |
+| `/var/log/akop-pro-direct.log` | supervisord, from the sidecar's stdout | at 20 MB |
+| `/var/log/akop-pro-direct-drain.log` | supervisord, from `akop-pro-direct-drain`'s stdout | at 50 MB |
 
 ### `LOG_STACK` and `LOG_LEVEL` are the two production settings
 
@@ -885,39 +909,28 @@ php artisan config:cache
 
 ### The worker logs belong to supervisord, not to Laravel
 
-`queue-worker.log` and `queue-webhooks.log` are `stdout_logfile` targets in
-[`deploy/supervisor/akop-pro-queue.conf`](deploy/supervisor/akop-pro-queue.conf).
-The worker never opens them: it writes to a pipe and **supervisord** — running
-as root — writes the file. So a fresh one is `root:root` and that blocks
-nothing, which is worth knowing before it looks like a permissions bug. This box
-also carries a `@daily chown` line, so yesterday's files end up `www-data`
-while today's new one does not.
+The four in `/var/log` are `stdout_logfile` targets in
+[`deploy/supervisor/`](deploy/supervisor). The worker never opens them: it writes
+to a pipe and **supervisord**, running as root, writes the file and rotates it.
+That is why they are not in `storage/logs`: www-data could leave a link there,
+and root would write wherever it points.
 
-That `chown` exists because root-owned files under `storage/` and
-`bootstrap/cache/` *are* a real problem for php-fpm and the workers, which run
-as www-data and cannot rewrite them. The deploy creates none: the SSH
-session is root, so `Envoy.blade.php` runs git, every artisan call, `composer
+### Everything in the app's folder is www-data's
+
+Root-owned files under `storage/` and `bootstrap/cache/` are a real problem for
+php-fpm and the workers, which run as www-data and cannot rewrite them. The
+deploy creates none: `Envoy.blade.php` runs git, every artisan call, `composer
 install`, `npm ci` and the build as www-data, after handing it whatever in the
 app's folder is `root:root`. `.env` should be `root:www-data` with mode `640`,
 which that step leaves as it is.
 
-Git, Composer and npm are there for a second reason. Composer and npm run code
-that came from the registries, and as root one bad package would own the
-machine. Git runs what the repository's own `.git` tells it to (hooks,
-`core.fsmonitor`), and www-data can write there: as root, a break-in to the app
-would become root on the next deploy. That holds for git typed by hand too, a
-`git status` included: `sudo -H -u www-data git …`. www-data fetches over HTTPS
-with no credential, since the repository is public; a private fork has to give
-that user a read-only one.
-
-The daily `chown` stays as a net, not as the fix. File ownership is also what
-puts the scheduler's crontab entry in **www-data's** crontab and not root's, and
-makes `sudo -u www-data php artisan …` the way to run a command by hand on that
-machine.
-
-Neither worker log is rotated. They are low-volume (one line per processed job)
-and have not needed it, but they are the next thing to grow without anybody
-deciding.
+Security is the second reason. Composer and npm run code that came from the
+registries, and git runs what the repository's own `.git` tells it to (hooks,
+`core.fsmonitor`), a `git status` included. As root, one bad package or a
+break-in to the app would own the machine
+([Root stays out of the app's folder](#root-stays-out-of-the-apps-folder)).
+www-data fetches over HTTPS with no credential, since the repository is public; a
+private fork has to give that user a read-only one, and root too.
 
 ---
 
@@ -945,21 +958,16 @@ apart, and each is on purpose:
   backup.** An old copy of a Signal state is how a client ends up failing to
   decrypt everything. On loss, pair again.
 
-**Install or update on the server** (as root, after a deploy that changed
-`direct-connection/`; the deploy alone does not reach `/opt`):
+**Install or update on the server**: `envoy run direct --direct`, or
+`envoy run deploy --direct` together with a deploy. `<direct-user>` and its home,
+`<direct-dir>`, have to exist. As root, it clones the repository into a folder of
+its own, runs `npm ci` there (`<direct-user>` has no route to the npm registry),
+gives the result to `root:<direct-user>` and copies it over `<direct-dir>/app`.
 
-```bash
-install -d -o root -g <direct-user> -m 0750 <direct-dir>/app
-rsync -a --delete --exclude node_modules --exclude test \
-    <app-dir>/direct-connection/ <direct-dir>/app/
-cd <direct-dir>/app && npm ci --ignore-scripts --omit=dev
-chown -R root:<direct-user> <direct-dir>/app
-chmod -R u=rwX,g=rX,o= <direct-dir>/app
-```
-
-Root runs `npm ci` because `<direct-user>` has no route to the npm registry. Do not
-paste these under `set -e` in an interactive shell: the first command that
-returns non-zero afterwards — a `grep -c` with no match — closes the session.
+`<direct-dir>` itself is `root:<direct-user>` with mode `1770`, which the same
+command sets: the service creates its stores and keys there, and the sticky bit
+keeps it from renaming `app/` or `control.key`, which are root's. The restart at
+the end fails on a first install, until the program below exists.
 
 **The spike**, phase 0's hand-run client, still works for checking the
 protocol against one number, outside the service. Interactive, so from your own
@@ -1004,8 +1012,11 @@ chown root:<direct-user> <direct-dir>/control.key && chmod 0640 <direct-dir>/con
 #    …and the same value as AKOP_DIRECT_CONTROL_KEY in Laravel's encrypted
 #    environment, with AKOP_DIRECT_ENABLED=true.
 
-# 2. The program (after the rsync above; `which node` must match the conf).
-cp <app-dir>/deploy/supervisor/akop-pro-direct.conf /etc/supervisor/conf.d/
+# 2. The program (after the install above; `which node` must match the conf).
+#    From GitHub, never from <app-dir>, and with every __PLACEHOLDER__ filled in.
+curl -fsSL -o /etc/supervisor/conf.d/akop-pro-direct.conf \
+    https://raw.githubusercontent.com/ale-kop/akop-pro/main/deploy/supervisor/akop-pro-direct.conf
+nano /etc/supervisor/conf.d/akop-pro-direct.conf
 supervisorctl reread && supervisorctl update akop-pro-direct
 supervisorctl status akop-pro-direct
 ```
@@ -1056,7 +1067,7 @@ running is the firewall.
 
 A deploy does not restart the program (it is outside `[group:akop-pro]`), and
 restarting it reconnects every seller, so updating it is opt-in:
-`envoy run deploy --direct` runs the install above (rsync, `npm ci`, ownership)
+`envoy run deploy --direct` runs the install above
 and restarts it after the deploy. The plain deploy warns when `direct-connection/`
 changed and `--direct` was not passed; `envoy run direct --direct` then updates
 the sidecar alone, without deploying again.
