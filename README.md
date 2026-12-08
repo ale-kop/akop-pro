@@ -896,16 +896,24 @@ while today's new one does not.
 That `chown` exists because root-owned files under `storage/` and
 `bootstrap/cache/` *are* a real problem for php-fpm and the workers, which run
 as www-data and cannot rewrite them. The deploy creates none: the SSH
-session is root, so `Envoy.blade.php` runs every artisan call, `composer
-install`, `npm ci` and the build as www-data, after handing it the folders they
-write (`vendor`, `node_modules`, `public/build`, `storage`, `bootstrap/cache`).
-Composer and npm are there for a second reason: they run code that came from the
-registries, and as root one bad package would own the machine. The app's folder
-itself has to be www-data's, since `npm ci` removes `node_modules` and makes it
-again. The daily `chown` stays as a net, not
-as the fix. The same reason puts the scheduler's crontab entry in
-**www-data's** crontab and not root's, and makes `sudo -u www-data php artisan …`
-the way to run a command by hand on that machine.
+session is root, so `Envoy.blade.php` runs git, every artisan call, `composer
+install`, `npm ci` and the build as www-data, after handing it whatever in the
+app's folder is `root:root`. `.env` should be `root:www-data` with mode `640`,
+which that step leaves as it is.
+
+Git, Composer and npm are there for a second reason. Composer and npm run code
+that came from the registries, and as root one bad package would own the
+machine. Git runs what the repository's own `.git` tells it to (hooks,
+`core.fsmonitor`), and www-data can write there: as root, a break-in to the app
+would become root on the next deploy. That holds for git typed by hand too, a
+`git status` included: `sudo -H -u www-data git …`. www-data fetches over HTTPS
+with no credential, since the repository is public; a private fork has to give
+that user a read-only one.
+
+The daily `chown` stays as a net, not as the fix. File ownership is also what
+puts the scheduler's crontab entry in **www-data's** crontab and not root's, and
+makes `sudo -u www-data php artisan …` the way to run a command by hand on that
+machine.
 
 Neither worker log is rotated. They are low-volume (one line per processed job)
 and have not needed it, but they are the next thing to grow without anybody

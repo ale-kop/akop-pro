@@ -27,11 +27,19 @@
     // install scripts, the whole Vite build — and as root a single bad package
     // would own the machine, the direct connection's sessions included. So they
     // run as $appUser too. `-H` gives them that user's home for their caches.
+    //
+    // Git is the same case by another road: it runs what the repository tells
+    // it to (hooks, `core.fsmonitor`, filters), and $appUser can write `.git`.
+    // As root, whoever broke into the app would own the machine on the next
+    // deploy. `git diff` and `git status` count, not only fetch and reset.
     $asApp = "sudo -H -u {$appUser}";
 
-    // What they write, handed over first: a tree somebody installed as root
-    // would otherwise refuse the first file. `.env` is not in it, on purpose.
-    $ownWritable = "mkdir -p vendor node_modules public/build && chown -R {$appUser}:{$appUser} vendor node_modules public/build storage bootstrap/cache";
+    // Git replaces any file of the tree, so all of it has to be $appUser's: what
+    // somebody installed or pulled as root is handed over first. Run from inside
+    // the folder, on `.`: a path below it could be a link $appUser planted, and
+    // `-R` follows none it meets. `--from` is what leaves `.env` alone, which is
+    // root's with $appUser's group.
+    $handOver = "chown -R --from=root:root {$appUser}:{$appUser} .";
 
     // `envoy run deploy --direct` also updates the direct-connection sidecar.
     // Opt-in, because restarting it reconnects every seller's WhatsApp: worth it
@@ -53,15 +61,18 @@
     echo "==> Accessing {{ $appDir }}"
     cd {{ $appDir }}
 
+    echo "==> Handing the tree to {{ $appUser }}"
+    {{ $handOver }}
+
     echo "==> Putting application into maintenance mode"
     {{ $artisan }} down --refresh=15 --retry=10
 
     echo "==> Pulling {{ $branch }}"
-    git fetch origin {{ $branch }}
-    git reset --hard origin/{{ $branch }}
+    {{ $asApp }} git fetch origin {{ $branch }}
+    {{ $asApp }} git reset --hard origin/{{ $branch }}
 
     {{-- HEAD@{1} is where the reset came from: the code that was running. --}}
-    if ! git diff --quiet HEAD@{1} HEAD -- direct-connection/ 2>/dev/null; then
+    if ! {{ $asApp }} git diff --quiet HEAD@{1} HEAD -- direct-connection/ 2>/dev/null; then
         @if ($direct)
             echo "==> direct-connection/ changed — the sidecar is updated at the end (--direct)"
         @else
@@ -74,7 +85,6 @@
     cd {{ $appDir }}
 
     echo "==> Installing PHP dependencies"
-    {{ $ownWritable }}
     {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
 @endtask
 
@@ -159,14 +169,16 @@
 @task('rollback', ['on' => 'web'])
     cd {{ $appDir }}
 
+    echo "==> Handing the tree to {{ $appUser }}"
+    {{ $handOver }}
+
     echo "==> Putting application into maintenance mode"
     {{ $artisan }} down --refresh=15 --retry=10
 
     echo "==> Rolling back to previous commit"
-    git reset --hard HEAD~1
+    {{ $asApp }} git reset --hard HEAD~1
 
     echo "==> Recompiling assets"
-    {{ $ownWritable }}
     {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
     {{ $asApp }} npm ci --prefer-offline && {{ $asApp }} npm run build
 
