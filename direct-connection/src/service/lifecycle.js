@@ -67,8 +67,9 @@ export function afterClose(close, history = {}, random = Math.random) {
 	if (close.handshaken && !close.answered) return { action: 'stop', status: 'degraded', reason: 'refused_silently' }
 
 	if (code === R.badSession) {
-		// 500 is the reference's default for any error it cannot name, so it is
-		// transient, never a wipe — but three in a row is somebody's to read.
+		// The server's own internal error (a code or a <failure> of 500), or a
+		// frame we could not read: WhatsApp Web reconnects and keeps the creds,
+		// so it is transient, never a wipe — but three in a row is somebody's to read.
 		return (history.badSessionsInARow ?? 0) + 1 >= MAX_BAD_SESSIONS_IN_A_ROW
 			? { action: 'stop', status: 'degraded', reason: 'bad_session_repeated' }
 			: reconnect()

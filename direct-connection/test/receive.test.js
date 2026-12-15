@@ -143,9 +143,43 @@ describe('receiving a message', () => {
 
 		expect(events).toEqual(['text'])
 		expect(failures).toEqual(['bad_mac'])
-		expect(sent.map(s => [s.node.tag, s.node.tag === 'ack' ? s.node.attrs.error : s.node.attrs.type])).toEqual([
-			['receipt', 'retry'],
-			['ack', '500'],
+		// The receipt is the whole answer: no NACK after it, and the reason is a bad MAC.
+		expect(sent.map(s => s.node.tag)).toEqual(['receipt'])
+		expect(sent[0].node.attrs.type).toBe('retry')
+		expect(sent[0].node.content[0].attrs).toMatchObject({ count: '1', error: '7' })
+	})
+
+	it('leaves the reason out when it is not one WhatsApp Web reports', () => {
+		const r = receiver()
+		r.retryReceipt(stanza({ type: 'msg', body: Buffer.alloc(1) }), keys.creds(), 1, undefined)
+
+		expect(Object.hasOwn(sent[0].node.content[0].attrs, 'error')).toBe(false)
+	})
+
+	it('asks five times, then refuses every later delivery of the same message', () => {
+		// From the second ask on, the receipt carries our signed device identity.
+		const account = { details: Buffer.from([1]), accountSignature: Buffer.alloc(64), deviceSignature: Buffer.alloc(64) }
+		keys.saveCreds({ ...keys.creds(), account })
+		const sender = new Sender(bundle())
+		const r = receiver()
+		r.handle(stanza(sender.encrypt(plaintext({ conversation: 'primeira' }))))
+		sender.established()
+		sent = []
+
+		const envelope = sender.encrypt(plaintext({ conversation: 'x' }))
+		envelope.body[envelope.body.length - 1] ^= 0xff
+		const message = stanza(envelope)
+		for (let i = 0; i < 8; i++) r.handle(message)
+
+		expect(sent.map(s => (s.node.tag === 'ack' ? `nack ${s.node.attrs.error}` : `retry ${s.node.content[0].attrs.count}`))).toEqual([
+			'retry 1',
+			'retry 2',
+			'retry 3',
+			'retry 4',
+			'retry 5',
+			'nack 500',
+			'nack 500',
+			'nack 500',
 		])
 	})
 
@@ -180,7 +214,8 @@ describe('receiving a message', () => {
 		)
 
 		expect(events).toEqual(['text'])
-		expect(sent[0].node.attrs).toMatchObject({ type: 'sender', recipient: CUSTOMER })
+		// To the phone that sent it, in a chat addressed by number as much as by LID.
+		expect(sent[0].node.attrs).toMatchObject({ type: 'sender', recipient: CUSTOMER, to: '5520900000001@s.whatsapp.net' })
 	})
 
 	it('takes delivery of group content it does not read', () => {
@@ -192,6 +227,38 @@ describe('receiving a message', () => {
 
 		expect(events).toEqual(['group_content'])
 		expect(sent[0].node.attrs).toMatchObject({ type: 'inactive', to: '120363000000000000@g.us', participant: CUSTOMER })
+	})
+})
+
+describe('a contact’s status', () => {
+	const AUTHOR = '200000000000001@lid'
+	const status = content => ({
+		tag: 'status',
+		attrs: { id: 'ST1', from: 'status@broadcast', participant: AUTHOR, type: 'media', t: '1700000000' },
+		content,
+	})
+
+	it('takes delivery of an encrypted one, with a receipt marked as a status’s', () => {
+		receiver().handle(status([{ tag: 'enc', attrs: { v: '2', type: 'skmsg' }, content: Buffer.from([1, 2, 3]) }]))
+
+		expect(sent.map(s => s.node)).toEqual([
+			{ tag: 'receipt', attrs: { id: 'ST1', type: 'inactive', to: 'status@broadcast', participant: AUTHOR, class: 'status' } },
+		])
+	})
+
+	it('takes delivery of a plaintext one too', () => {
+		receiver().handle(status([{ tag: 'plaintext', attrs: {}, content: encode(Message, { conversation: 'oi' }) }]))
+
+		expect(sent.map(s => s.node.tag)).toEqual(['receipt'])
+		expect(sent[0].node.attrs.class).toBe('status')
+	})
+
+	it('acknowledges one with nothing in it, as a status and not as a message', () => {
+		receiver().handle(status([]))
+
+		expect(sent.map(s => s.node)).toEqual([
+			{ tag: 'ack', attrs: { id: 'ST1', to: 'status@broadcast', class: 'status', participant: AUTHOR, type: 'media' } },
+		])
 	})
 })
 

@@ -7,7 +7,7 @@ import { httpsGet } from '../net/tunnel.js'
 
 const SIX_HOURS_MS = 6 * 60 * 60_000
 /** Used only when sw.js cannot be read; the connect then says whether it still works. */
-export const PINNED = [2, 3000, 1052228158]
+export const PINNED = [2, 3000, 1058448691]
 
 export class Revision {
 	constructor({ proxy, logger, fetch = fetchRevision, now = Date.now }) {
@@ -40,7 +40,7 @@ export async function fetchRevision(proxy) {
 		proxy,
 		headers: {
 			'User-Agent':
-				'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+				'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
 			'Sec-Fetch-Site': 'none',
 			Origin: 'https://web.whatsapp.com',
 		},

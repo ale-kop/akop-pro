@@ -1076,8 +1076,10 @@ A session that stopped on its own — the decryption breaker (`breaker_open` in
 the log), a replaced connection, a reconnect storm — stays stopped until a person
 reads why (`direct:status`) and runs `php artisan direct:resume {user}`. On
 Mondays, `akop:protocol-upstream --mail` tells the ops inbox when the reference
-project changed a file our client was read from; after reading the diff and
-adjusting our client, move `akop.direct.upstream.pinned`. Its log is
+project changed a file our client was read from, or a watched path no longer
+exists there; after reading the diff and adjusting our client, move
+`akop.direct.upstream.pinned`, and `akop.direct.upstream.paths` with it when the
+reference moved its files. Its log is
 `/var/log/akop-pro-direct.log`, with the same no-numbers, no-content rule as the
 spike's.
 
