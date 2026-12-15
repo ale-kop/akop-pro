@@ -310,7 +310,7 @@ export class Session extends EventEmitter {
 		this.streak.outdatedInARow = code === R.outdated ? this.streak.outdatedInARow + 1 : 0
 		this.streak.unknownInARow = decision.action === 'reconnect' && !Object.values(R).includes(code) ? this.streak.unknownInARow + 1 : 0
 		this.registry.event(this.id, 'disconnected', { code })
-		this.logger.info('session closed', { linked_device_id: this.id, code, state: decision.status })
+		this.logger.info('session closed', { linked_device_id: this.id, code, reason, state: decision.status })
 
 		// A close while pairing, other than the restart that follows success,
 		// is a pairing that did not happen: start over rather than reconnect a

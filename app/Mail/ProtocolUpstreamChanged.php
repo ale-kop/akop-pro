@@ -21,6 +21,7 @@ class ProtocolUpstreamChanged extends Mailable implements ShouldQueue
     /**
      * @param  list<string>  $files
      * @param  list<array{tag: string, url: string, at: string}>  $releases
+     * @param  list<string>  $stale  watched paths that match nothing on the branch any more
      */
     public function __construct(
         public string $repo,
@@ -29,6 +30,7 @@ class ProtocolUpstreamChanged extends Mailable implements ShouldQueue
         public string $compareUrl,
         public array $files,
         public array $releases,
+        public array $stale = [],
     ) {}
 
     public function envelope(): Envelope

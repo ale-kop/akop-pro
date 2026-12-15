@@ -111,7 +111,8 @@ export function companionHello(creds, phone, browser) {
 					{ tag: 'companion_server_auth_key_pub', attrs: {}, content: creds.noiseKey.public },
 					{ tag: 'companion_platform_id', attrs: {}, content: companionPlatformId(browser) },
 					{ tag: 'companion_platform_display', attrs: {}, content: `${browser[1]} (${browser[0]})` },
-					{ tag: 'link_code_pairing_nonce', attrs: {}, content: '0' },
+					// One zero byte, as WhatsApp Web sends it (read in packages/baileys/src/Socket/socket.ts at 5224ba5).
+					{ tag: 'link_code_pairing_nonce', attrs: {}, content: Buffer.alloc(1) },
 				],
 			},
 		],

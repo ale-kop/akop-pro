@@ -22,6 +22,12 @@ use Illuminate\Support\Str;
  * writes only when a watched file changed or a release came out, and keeps
  * writing every week until the pin moves — the report is a to-do list, not
  * news.
+ *
+ * Which files changed is read from the two git trees, blob by blob, never from
+ * the compare's `files`: GitHub cuts that list at 300 files, so across a large
+ * range it names a few watched files and silently leaves out the rest — and a
+ * watched file that was moved or deleted is exactly what a list of changes
+ * loses first. A tree GitHub truncates fails the run instead.
  */
 class ProtocolUpstream extends Command
 {
@@ -40,9 +46,25 @@ class ProtocolUpstream extends Command
             return self::FAILURE;
         }
 
-        $files = collect($compare->json('files', []))
-            ->pluck('filename')
-            ->filter(fn (string $file) => Str::startsWith($file, $upstream['paths']))
+        $before = $this->blobs($upstream['repo'], $upstream['pinned'], $upstream['paths']);
+        $after = $this->blobs($upstream['repo'], $upstream['branch'], $upstream['paths']);
+        if ($before === null || $after === null) {
+            $this->components->error('GitHub did not answer a whole tree — nothing was checked.');
+
+            return self::FAILURE;
+        }
+
+        // Changed, added or gone: a watched file that moved away is one to re-read.
+        $files = collect(array_keys($before + $after))
+            ->filter(fn (string $file) => ($before[$file] ?? null) !== ($after[$file] ?? null))
+            ->sort()
+            ->values()
+            ->all();
+
+        // A watched path that names nothing on the branch watches nothing: after
+        // a move, every later week would read as quiet.
+        $stale = collect($upstream['paths'])
+            ->reject(fn (string $path) => collect(array_keys($after))->contains(fn (string $file) => Str::startsWith($file, $path)))
             ->values()
             ->all();
 
@@ -57,8 +79,11 @@ class ProtocolUpstream extends Command
         foreach ($files as $file) {
             $this->line("    {$file}");
         }
+        foreach ($stale as $path) {
+            $this->components->warn("Watched path no longer exists on {$upstream['branch']}: {$path}");
+        }
 
-        if (! $this->option('mail') || ($files === [] && $releases === [])) {
+        if (! $this->option('mail') || ($files === [] && $releases === [] && $stale === [])) {
             return self::SUCCESS;
         }
 
@@ -78,8 +103,28 @@ class ProtocolUpstream extends Command
             compareUrl: (string) $compare->json('html_url'),
             files: $files,
             releases: $releases,
+            stale: $stale,
         ));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Every file under the watched paths at a commit or branch, by blob sha.
+     *
+     * @param  list<string>  $paths
+     * @return array<string, string>|null null when GitHub failed or truncated the tree
+     */
+    private function blobs(string $repo, string $ref, array $paths): ?array
+    {
+        $tree = Http::github()->get("/repos/{$repo}/git/trees/{$ref}", ['recursive' => 1]);
+        if (! $tree->successful() || $tree->json('truncated') !== false) {
+            return null;
+        }
+
+        return collect($tree->json('tree', []))
+            ->filter(fn (array $entry) => ($entry['type'] ?? null) === 'blob' && Str::startsWith($entry['path'], $paths))
+            ->mapWithKeys(fn (array $entry) => [$entry['path'] => $entry['sha']])
+            ->all();
     }
 }

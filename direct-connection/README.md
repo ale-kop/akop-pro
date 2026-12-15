@@ -12,9 +12,12 @@ service, the screens, the triage and writer, media, failures and brakes. After
 that the channel was opened to every account, and QR pairing was added. The
 design document it was built from was closed into this file on 2026-11-05.
 
-Protocol behaviour cites the reference it was read from, `baileys@7.0.0-rc14`
-at commit `81345be`, as `file:line`. That is a citation, never an import:
-no Baileys code runs here.
+Protocol behaviour cites the reference it was read from, as `file:line`. The
+client was written against `baileys@7.0.0-rc14` at commit `81345be`, and a bare
+`src/…` citation names that commit. It was last checked against the reference
+at `5224ba5` (after `v7.2.2`), by then a monorepo, and a citation under
+`packages/…` names that one. That is a citation, never an import: no Baileys
+code runs here.
 
 ## Why
 
@@ -153,11 +156,14 @@ seller's phone ──► WhatsApp servers ──► sidecar (Node, our client, u
 | Pair from the phone | the pairing-code request (`socket.ts:764`) | An 8-character code typed under *Aparelhos conectados → Conectar com número de telefone*, bound to the login handset |
 | Restart after pairing | `pair-success` (`socket.ts:914`) → 515 | Reconnect with the new creds. Normal |
 | A message that did not decrypt | retry receipts, cap 5, session re-creation (`messages-recv.ts:574-720`) | The same; see [Decryption failures](#decryption-failures) |
-| Prekeys | upload on connect, top-up on `PreKeyLow` (`messages-recv.ts:723-781`) | Implemented over the atomic store |
+| Prekeys | upload on connect, refill on `PreKeyLow` (`messages-recv.ts:723-781`); WhatsApp Web's batch of 812 (`packages/baileys/src/Socket/socket.ts`) | A full batch at login when the server holds five or fewer, and on every `<count>` notification without reading the number. Keys generated and not uploaded are reused; one upload in flight at a time |
 | JID ↔ LID | the mapping store (`Signal/lid-mapping.ts`), `_alt` on a key | From what the protocol carries: the history's mappings and each envelope's `*_pn`/`*_lid` |
 | History at pairing | the history-sync notification | Held for the triage; see [Consent](#consent-triage-at-pairing-automatic-after) |
-| Missed while offline | the offline batch (`socket.ts:1006-1047`) | Requested and drained |
-| Disconnect reasons | the stream-error codes (`Types/index.ts:28-39`) | Mapped in [Session lifecycle](#session-lifecycle) |
+| Missed while offline | the offline batch (`socket.ts:1006-1047`); WhatsApp Web asks again per batch (`packages/baileys/src/Socket/socket.ts`) | Asked for 100 at a time, the next batch once the last stops arriving, until the end marker. The server holds the rest, live messages included, until it is asked |
+| Disconnect reasons | the stream-error codes, in WhatsApp Web's order (`packages/baileys/src/Utils/generics.ts`, `getErrorCodeFromStreamError`) | A `<conflict>` decides first: `replaced` is 440, any other type 401. Then the code, with 516 read as 401. Neither is 408. Mapped in [Session lifecycle](#session-lifecycle) |
+| Server certificate | the chain in the Noise hello (`packages/baileys/src/Utils/noise-handler.ts`) | The intermediate issued and signed by WhatsApp's root, the leaf issued and signed by the intermediate, and the leaf's key the server's static key. A leaf with no key is refused |
+| A contact's status | a top-level `<status>` stanza, shaped like a message to `status@broadcast` (`packages/baileys/src/Socket/messages-recv.ts`) | Taken through the message path and answered with a receipt marked `class="status"`. Unanswered, it holds the backlog and every live message behind it, and the server ends the stream |
+| Keep-alive | a `w:p` ping every 30 s | Any answer, an error one included, proves the line; none within 35 s ends it as 408, as does 35 s with no frame at all |
 
 **Where our client differs from a naive port, on purpose:**
 
@@ -251,11 +257,11 @@ The disconnect table is one pure function (`src/service/lifecycle.js`):
 | Reason | Code | What happens | Ends as |
 |---|---|---|---|
 | restart required | 515 | Reconnect now | — |
-| closed, lost, timed out, unavailable | 428, 408, 503 | Back off 2 s → 5 min with jitter | `reconnecting` |
-| bad session | 500 | **Transient, not a wipe**: 500 is the reference's default for anything unrecognized (`generics.ts:363-366`). Three in a row after good reconnects: `degraded` | `reconnecting` |
-| logged out | 401 | Ours, if we asked; otherwise the seller unlinked from the phone, or WhatsApp did. Creds wiped | `ended` |
+| closed, lost, timed out, unavailable | 428, 408, 503 | Back off 2 s → 5 min with jitter. 408 includes a stream error with no code and no conflict: WhatsApp ends a healthy socket that way about every 50 minutes | `reconnecting` |
+| bad session | 500 | **Transient, not a wipe**: the server's own internal error, or a frame we could not read. WhatsApp Web reconnects and keeps the creds. Three in a row after good reconnects: `degraded` | `reconnecting` |
+| logged out | 401 | Ours, if we asked; otherwise the seller unlinked from the phone, or WhatsApp did. Also a `<conflict>` stream error of any type but `replaced`, and code 516. Creds wiped | `ended` |
 | forbidden | 403 | A possible ban. **Fleet stop**: every other session closed with creds kept and set `degraded`, pairing refused. Only a person resumes it, and resuming reconnects staggered, never all at once from one IP | `ended` (`whatsapp`) |
-| replaced | 440 | Another socket holds the same creds. Never reconnect: two clients fighting is the worst traffic there is | `degraded` |
+| replaced | 440 | `<conflict type="replaced">`: another socket holds the same creds. Never reconnect: two clients fighting is the worst traffic there is | `degraded` |
 | more than ten reconnects in an hour | — | `reconnect_storm` | `degraded` |
 | anything else | — | Transient once, then `degraded` | — |
 
@@ -309,7 +315,10 @@ One action on the home's setup card (`WhatsappSetup`), and the profile.
   for `method: both`. The first QR comes back at once, and polling supplies
   the QR and the code as each becomes available. A QR lasts 60 s at first and
   20 s after; the code and the session at most three minutes. The phone's code
-  handshake replaces the ADV secret, so it withdraws the QR. Credentials live
+  handshake replaces the ADV secret, so it withdraws the QR. Before that, the
+  server can retire the secret the QR carries (`companion_reg_refresh`): a new
+  one is drawn and the same ref is shown again under it, so a scan still links.
+  Only the code handshake's `primary_hello` stage is answered. Credentials live
   only in session memory, never in the fleet status or the trail, and every
   answer is `no-store`. The QR carries the four raw registration fields
   (`ref,noisePublic,identityPublic,advSecret`) in the established scanner
@@ -436,6 +445,11 @@ and answering it would lose the message.
 
 - **Hold, do not write.** A 1:1 message that does not decrypt waits as a stub.
   A retry that decrypts within ten minutes replaces it.
+- **The retry receipt is the whole answer**, as WhatsApp Web sends it: no NACK
+  after it, and the reason in its `error` (no session 1, malformed 4, too far
+  ahead 6, bad MAC 7), left out for any other failure. Five asks per message;
+  a spent count stays spent for the connection, so a redelivery of the same
+  message is refused rather than asked about five times more.
 - **Past the window** it becomes an `undecryptable` row with the marker text,
   so the seller sees there was a message and when.
 - **A later decryption fills the marker in place**, under the same key
@@ -514,7 +528,7 @@ text and markers are captured, media never.
 | Reactions, polls, protocol messages | Ignored, counted |
 | A business's template (`templateMessage`, `interactiveMessage`, `buttonsMessage`, `highlyStructuredMessage`) | Passed on live with no text, only so the assistant's notice answers [the canary](#watching-upstream-and-the-canary); Laravel drops every other one (`skipped:template`). Never in the pairing history |
 | Calls | Ignored, never rejected: rejecting is a send |
-| Groups, Status, broadcast, newsletters | Received and decrypted as the official client would, dropped in the handler, counted per hour, never written |
+| Groups, Status, broadcast, newsletters | Received and decrypted as the official client would, dropped in the handler, counted per hour, never written. A status arrives as a `<status>` stanza or a message to `status@broadcast`, and either way gets its receipt |
 
 ### Deleted for everyone
 
@@ -636,6 +650,13 @@ content.
   the ops inbox only when something changed, every week until the pin moves.
   The reference's maintainers notice a WhatsApp protocol change before we do,
   and the diff says what in *our* client to re-check. Nothing updates itself.
+- **The files are compared blob by blob between the two git trees**, never
+  taken from the compare's list, which GitHub cuts at 300 files: across a large
+  range it names a few watched files and drops the rest, and a moved or deleted
+  file is what goes missing first. A truncated tree fails the run. A watched
+  path that names nothing on the branch is mailed under its own heading, since
+  a path left behind by a move watches nothing and every later week would read
+  as quiet. Moving the pin past a move means moving the paths with it.
 - **The canary sends nothing of its own.** Every notice `NotifySeller` sends
   arms it on that seller's connected device (`canary_sent_at`). The device
   hearing the assistant's number answers it (`canary_seen_at`), and that row is
@@ -774,4 +795,6 @@ it tracks:
 | Unlink from the phone | `ended` within a minute; the card says so |
 | Disconnect from the app | The device is gone from the phone; `unlink_confirmed_at` set |
 | Restart the sidecar | No pairing asked, no duplicate rows |
+| Sidecar stopped while more than 100 messages arrive, then started | Every one recorded, and `caught_up` logged |
+| A contact posts a status while connected | Nothing written, and the session stays connected past the next live message |
 | Laravel deploy | The sidecar does not restart |

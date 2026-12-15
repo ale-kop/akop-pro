@@ -40,6 +40,14 @@
                 @endforeach
             @endif
 
+            @if ($stale !== [])
+                <h2>Caminhos vigiados que não existem mais</h2>
+                <p>Nada sob eles é vigiado. Encontre para onde foram e atualize <code>akop.direct.upstream.paths</code>.</p>
+                @foreach ($stale as $path)
+                    <div class="row"><code>{{ $path }}</code></div>
+                @endforeach
+            @endif
+
             @if ($releases !== [])
                 <h2>Versões publicadas</h2>
                 @foreach ($releases as $release)

@@ -24,13 +24,33 @@ import { inflateSync } from 'node:zlib'
 import { Message, decode } from './proto.js'
 import { child } from './binary/codec.js'
 import { bareJid, decodeJid, isBroadcast, isGroup, isLid, isNewsletter, isUser, sameUser } from './binary/jid.js'
-import { OLD_COUNTER, SignalError, decryptMessage, decryptPreKeyMessage, emptyRecord } from './signal/session.js'
+import {
+	BAD_MAC,
+	MALFORMED,
+	NO_SESSION,
+	OLD_COUNTER,
+	SignalError,
+	TOO_FAR_AHEAD,
+	decryptMessage,
+	decryptPreKeyMessage,
+	emptyRecord,
+} from './signal/session.js'
 import { address, signedPreKeyNode } from './signal/keys.js'
 import { encodeDeviceIdentity } from './pairing.js'
 import { bigEndian } from './crypto.js'
 
 const NACK = { PARSING_ERROR: 487, MISSING_MESSAGE_SECRET: 495, UNHANDLED: 500 }
 const MAX_RETRIES = 5
+/** Message ids counted for retries. A spent count is kept, so the oldest go first past this. */
+const RETRIES_KEPT = 1000
+
+/**
+ * The reason a retry receipt carries, as WhatsApp Web picks it
+ * (WAWebSendRetryReceiptJob.getRetryReasonFromError, read in
+ * packages/baileys/src/Utils/decode-wa-message.ts at 5224ba5). Any other
+ * failure carries none, and the attribute is left out.
+ */
+const RETRY_REASON = { [NO_SESSION]: 1, [MALFORMED]: 4, [TOO_FAR_AHEAD]: 6, [BAD_MAC]: 7 }
 
 // ---------------------------------------------------------------------------
 // The envelope
@@ -214,6 +234,8 @@ export class Receiver {
 		if (encs.some(e => e.attrs.type === 'msmsg')) return this.ack(node, creds, NACK.MISSING_MESSAGE_SECRET)
 
 		const viewOnce = child(node, 'unavailable')?.attrs.type === 'view_once'
+		// A status or a channel post can arrive unencrypted; it is delivered all the same.
+		const plaintext = Boolean(child(node, 'plaintext'))
 		const pairwise = encs.filter(e => e.attrs.type === 'pkmsg' || e.attrs.type === 'msg')
 
 		// Decrypt on copies. Nothing is saved until every envelope has an answer.
@@ -247,7 +269,7 @@ export class Receiver {
 		})
 
 		this.retries.delete(envelope.id)
-		if (!encs.length && !viewOnce) return this.ack(node, creds)
+		if (!encs.length && !viewOnce && !plaintext) return this.ack(node, creds)
 		this.receipt(node, envelope, creds, message)
 	}
 
@@ -314,21 +336,29 @@ export class Receiver {
 		// does not ask again. The transport counts the NACK for the breaker.
 		if (error.code === OLD_COUNTER) return this.ack(node, creds, NACK.PARSING_ERROR)
 
-		const count = (this.retries.get(envelope.id) ?? 0) + 1
-		if (!askAgain || count > MAX_RETRIES) {
-			this.retries.delete(envelope.id)
-			return this.ack(node, creds, NACK.UNHANDLED)
-		}
+		// A spent count stays spent: cleared, the next delivery of the same
+		// message would start another round of five.
+		const spent = this.retries.get(envelope.id) ?? 0
+		if (!askAgain || spent >= MAX_RETRIES) return this.ack(node, creds, NACK.UNHANDLED)
 
-		this.retries.set(envelope.id, count)
-		this.retryReceipt(node, creds, count)
-		this.ack(node, creds, NACK.UNHANDLED)
+		this.countRetry(envelope.id, spent + 1)
+		// The retry receipt is the answer to the stanza. WhatsApp Web sends no
+		// NACK after it (WAWebHandleMsgSendReceipt).
+		this.retryReceipt(node, creds, spent + 1, RETRY_REASON[error.code])
+	}
+
+	countRetry(id, count) {
+		this.retries.delete(id)
+		this.retries.set(id, count)
+		if (this.retries.size > RETRIES_KEPT) this.retries.delete(this.retries.keys().next().value)
 	}
 
 	/** Asks the sender's device to encrypt again; from the second try on, with our keys. */
-	retryReceipt(node, creds, count) {
+	retryReceipt(node, creds, count, reason) {
+		const retry = { count: String(count), id: node.attrs.id, t: node.attrs.t, v: '1' }
+		if (reason !== undefined) retry.error = String(reason)
 		const content = [
-			{ tag: 'retry', attrs: { count: String(count), id: node.attrs.id, t: node.attrs.t, v: '1', error: '0' } },
+			{ tag: 'retry', attrs: retry },
 			{ tag: 'registration', attrs: {}, content: bigEndian(creds.registrationId) },
 		]
 
@@ -371,9 +401,11 @@ export class Receiver {
 		} else if (envelope.fromMe) {
 			attrs.type = 'sender'
 			if (envelope.scope === 'chat') {
-				attrs.recipient = envelope.chat
-				// The reference addresses a LID chat's sender receipt to the author device.
-				if (isLid(envelope.chat) || (envelope.authorAlt && isLid(envelope.authorAlt))) attrs.to = envelope.author
+				// To the device that sent it, with the chat as the recipient, for
+				// every 1:1 chat (WAWebSendDeliveryReceiptJob, read in
+				// packages/baileys/src/Socket/messages-recv.ts at 5224ba5).
+				attrs.recipient = bareJid(envelope.chat)
+				attrs.to = envelope.author
 			} else {
 				attrs.to = envelope.chat
 				attrs.participant = node.attrs.participant
@@ -383,6 +415,9 @@ export class Receiver {
 			attrs.to = envelope.chat
 			if (node.attrs.participant) attrs.participant = node.attrs.participant
 		}
+
+		// WhatsApp Web marks a status's delivery receipt as one (WAWebDeliveryReceiptClassUtils).
+		if (envelope.scope === 'status' && !envelope.peer) attrs.class = 'status'
 
 		this.send({ tag: 'receipt', attrs })
 

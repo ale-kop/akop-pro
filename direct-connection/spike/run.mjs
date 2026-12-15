@@ -234,7 +234,7 @@ async function currentVersion() {
 	try {
 		const { status, body } = await httpsGet('https://web.whatsapp.com/sw.js', {
 			proxy: args.proxy ? { host: args.proxy.split(':')[0], port: Number(args.proxy.split(':')[1]) } : null,
-			headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 'Sec-Fetch-Site': 'none', Origin: ORIGIN },
+			headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36', 'Sec-Fetch-Site': 'none', Origin: ORIGIN },
 		})
 		const match = status === 200 && body.toString().match(/\\?"client_revision\\?":\s*(\d+)/)
 		if (match) return [2, 3000, Number(match[1])]

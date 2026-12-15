@@ -4,6 +4,8 @@
 // src/WABinary/constants.ts — MIT licensed. A string on these lists is sent as
 // its index instead of its bytes, so the tables must match the server's
 // byte for byte; they change only with DICT_VERSION in the noise header.
+// Checked identical to the reference's packages/proto/data/binary.json at
+// 5224ba5, where they are taken from WhatsApp Web with every client revision.
 
 export const DOUBLE_BYTE_TOKENS = [
 	[

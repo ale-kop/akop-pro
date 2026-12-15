@@ -45,10 +45,16 @@ export const DisconnectReason = {
 	pairingRefused: 400,
 }
 
+/** A stream error code WhatsApp Web logs out on. */
+const STREAM_LOGGED_OUT = 516
+
 const KEEP_ALIVE_MS = 30_000
 const QUERY_TIMEOUT_MS = 60_000
 const QR_FIRST_MS = 60_000
 const QR_NEXT_MS = 20_000
+/** The offline backlog, one batch per request (reference Defaults: OFFLINE_BATCH_SIZE, OFFLINE_BATCH_DEBOUNCE_MS). */
+const OFFLINE_BATCH_SIZE = 100
+const OFFLINE_BATCH_QUIET_MS = 100
 
 export class QueryError extends Error {
 	constructor(message, code) {
@@ -198,6 +204,7 @@ export class LinkedDeviceClient extends EventEmitter {
 		if (frames.length) this.answered = true
 		for (const node of frames) {
 			this.hooks.onReceived?.(node)
+			this.noteOfflineStanza(node)
 			const failed = error => this.logger.error('stanza handler failed', { tag: node.tag, err: error })
 			try {
 				const result = this.dispatch(node)
@@ -232,6 +239,13 @@ export class LinkedDeviceClient extends EventEmitter {
 			case 'xmlstreamend':
 				return this.end(DisconnectReason.connectionClosed, 'stream end')
 			case 'message':
+				return this.receiver.handle(node)
+			case 'status':
+				// A contact's status, shaped like a message to status@broadcast. It
+				// must be acked: while one is not, the server holds the offline
+				// backlog and every live message behind it, then ends the stream
+				// with <ack class="status"/> (read in packages/baileys/src/Socket/
+				// messages-recv.ts at 5224ba5). The writer drops it as not a chat.
 				return this.receiver.handle(node)
 			case 'notification':
 				return this.onNotification(node)
@@ -307,7 +321,8 @@ export class LinkedDeviceClient extends EventEmitter {
 				if (!this.pairWith) this.end(DisconnectReason.timedOut, 'qr refs ended')
 				return
 			}
-			this.emit('qr', qrData(ref, this.keys.creds()), Date.now() + delay)
+			this.qrShown = { ref, expiresAt: Date.now() + delay }
+			this.emit('qr', qrData(ref, this.keys.creds()), this.qrShown.expiresAt)
 			this.qrTimer = setTimeout(() => next(QR_NEXT_MS), delay)
 		}
 		next(QR_FIRST_MS)
@@ -362,23 +377,44 @@ export class LinkedDeviceClient extends EventEmitter {
 		this.emit('open', { platform: creds.platform, business: creds.business })
 	}
 
+	/** At login: a full batch when the server holds MIN_PREKEY_COUNT or fewer of ours. */
 	async uploadPreKeysIfNeeded() {
 		const answer = await this.query({ tag: 'iq', attrs: { xmlns: 'encrypt', type: 'get', to: 's.whatsapp.net' }, content: [{ tag: 'count', attrs: {} }] })
 		const onServer = Number(child(answer, 'count')?.attrs.value ?? 0)
-		const count = onServer === 0 ? INITIAL_PREKEY_COUNT : MIN_PREKEY_COUNT
-		if (onServer > count) return
+		if (onServer > MIN_PREKEY_COUNT) return
+		await this.uploadPreKeys()
+	}
 
-		await this.query(this.keys.preKeyUpload(count))
-		this.logger.info('prekeys uploaded', { count })
+	/**
+	 * Always WhatsApp Web's batch (WAWebUploadPreKeysJob, read in
+	 * packages/baileys/src/Socket/socket.ts at 5224ba5): keys generated and not
+	 * yet uploaded are reused, so only the shortfall is new. One upload at a
+	 * time; a second ask while one is in flight waits for it.
+	 */
+	uploadPreKeys() {
+		this.preKeysInFlight ??= this.query(this.keys.preKeyUpload(INITIAL_PREKEY_COUNT))
+			.then(() => this.logger.info('prekeys uploaded', { count: INITIAL_PREKEY_COUNT }))
+			.finally(() => {
+				this.preKeysInFlight = null
+			})
+		return this.preKeysInFlight
 	}
 
 	onNotification(node) {
 		const creds = this.keys.creds()
 		try {
 			if (node.attrs.type === 'encrypt' && child(node, 'count')) {
-				// PreKeyLow: the server is running out of our one-time prekeys.
-				this.uploadPreKeysIfNeeded().catch(error => this.logger.warn('prekey top-up failed', { err: error }))
-			} else if (node.attrs.type === 'link_code_companion_reg' && creds.pairingCode) {
+				// PreKeyLow: the server decides the pool is low, and WhatsApp Web
+				// uploads without reading the number (WAWebHandlePreKeyLow).
+				this.uploadPreKeys().catch(error => this.logger.warn('prekey top-up failed', { err: error }))
+			} else if (node.attrs.type === 'companion_reg_refresh') {
+				this.onCompanionRegRefresh(node)
+			} else if (
+				node.attrs.type === 'link_code_companion_reg' &&
+				creds.pairingCode &&
+				// Only the phone's answer to the code carries what companion_finish needs.
+				child(node, 'link_code_companion_reg')?.attrs.stage === 'primary_hello'
+			) {
 				const { update, node: finish } = companionFinish(creds, node)
 				// The phone chose code: its handshake replaces the ADV secret.
 				// Stop advertising the QR that carried the previous secret.
@@ -393,12 +429,37 @@ export class LinkedDeviceClient extends EventEmitter {
 		}
 	}
 
-	onIb(node) {
-		if (child(node, 'offline_preview')) {
-			return this.send({ tag: 'ib', attrs: {}, content: [{ tag: 'offline_batch', attrs: { count: '100' } }] })
+	/**
+	 * Before pairing, the server can retire the ADV secret the QR carries; a
+	 * scan of the old QR would then fail to link. A new secret is drawn and the
+	 * QR on screen is shown again with it, under the same ref, so no ref is
+	 * spent (WAWebHandleCompanionReqRefreshNotification, read in
+	 * packages/baileys/src/Socket/socket.ts at 5224ba5). Once the phone has
+	 * started pairing by code, the secret is that handshake's and stays.
+	 */
+	onCompanionRegRefresh(node) {
+		if (!child(node, 'companion_reg_refresh') && !child(node, 'pair-device-rotate-qr')) {
+			return this.logger.warn('companion_reg_refresh without a known child')
 		}
 
-		if (child(node, 'offline')) return this.emit('caught-up', { count: Number(child(node, 'offline').attrs.count ?? 0) })
+		const creds = this.keys.creds()
+		if (creds.me || this.codePairingStarted) return
+
+		this.keys.saveCreds({ ...creds, advSecretKey: randomBytes(32) })
+		if (this.qrShown && !this.closed) this.emit('qr', qrData(this.qrShown.ref, this.keys.creds()), this.qrShown.expiresAt)
+	}
+
+	onIb(node) {
+		if (child(node, 'offline_preview')) {
+			this.stopOfflineCatchUp()
+			this.catchingUp = true
+			return this.requestOfflineBatch()
+		}
+
+		if (child(node, 'offline')) {
+			this.stopOfflineCatchUp()
+			return this.emit('caught-up', { count: Number(child(node, 'offline').attrs.count ?? 0) })
+		}
 
 		const routing = child(child(node, 'edge_routing'), 'routing_info')
 		if (routing?.content) {
@@ -411,19 +472,70 @@ export class LinkedDeviceClient extends EventEmitter {
 		this.logger.debug('unhandled ib', { tag: node.content?.[0]?.tag })
 	}
 
+	// --- The offline backlog -------------------------------------------------------
+
+	/**
+	 * The server hands over what arrived while we were away one batch per
+	 * request, and holds the rest, live messages included, until it is asked
+	 * again. So the next batch is asked for once the current one stops
+	 * arriving, until the end marker (<ib><offline/>), as WhatsApp Web does
+	 * (WAWebOfflineHandler, read in packages/baileys/src/Socket/socket.ts at
+	 * 5224ba5). Asked once, a device with more than one batch waiting would hear
+	 * nothing more until its next connection.
+	 */
+	requestOfflineBatch() {
+		try {
+			this.send({ tag: 'ib', attrs: {}, content: [{ tag: 'offline_batch', attrs: { count: String(OFFLINE_BATCH_SIZE) } }] })
+		} catch (error) {
+			// Lost, the request would stall the backlog while the socket stays open.
+			this.logger.warn('offline batch request failed', { err: error })
+			this.scheduleOfflineBatch()
+		}
+	}
+
+	noteOfflineStanza(node) {
+		if (!this.catchingUp || node.attrs?.offline === undefined) return
+		this.scheduleOfflineBatch()
+	}
+
+	scheduleOfflineBatch() {
+		clearTimeout(this.offlineTimer)
+		this.offlineTimer = setTimeout(() => {
+			if (this.closed || !this.catchingUp) return
+			this.requestOfflineBatch()
+		}, OFFLINE_BATCH_QUIET_MS)
+	}
+
+	stopOfflineCatchUp() {
+		this.catchingUp = false
+		clearTimeout(this.offlineTimer)
+	}
+
+	/**
+	 * In WhatsApp Web's order (WAWebHandleStreamError, read in
+	 * packages/baileys/src/Utils/generics.ts at 5224ba5): a <conflict> child
+	 * decides before any code — `replaced` is another socket on these creds
+	 * (440), and every other type is the device removed (401), which is how a
+	 * bare <conflict type="device_removed"/> arrives. Then the code, with 516
+	 * read as logged out. A stream error with neither is a dropped line (408),
+	 * which WhatsApp Web answers by reconnecting.
+	 */
 	onStreamError(node) {
-		const first = node.content?.[0]
-		const reason = first?.tag ?? 'unknown'
-		// A device removed from the phone can arrive as a bare <conflict
-		// type="device_removed"/>; read as a plain conflict it would be a 440
-		// (two clients fighting) instead of a 401 (the link is gone).
-		const removed = reason === 'conflict' && first.attrs?.type === 'device_removed'
-		const fallback = removed
-			? DisconnectReason.loggedOut
-			: reason === 'conflict'
-				? DisconnectReason.connectionReplaced
-				: DisconnectReason.badSession
-		this.end(Number(node.attrs.code ?? fallback), removed ? 'device_removed' : reason)
+		const children = Array.isArray(node.content) ? node.content : []
+		const conflict = children.find(c => c.tag === 'conflict')
+		if (conflict) {
+			const type = conflict.attrs?.type
+			return this.end(
+				type === 'replaced' ? DisconnectReason.connectionReplaced : DisconnectReason.loggedOut,
+				type ?? 'conflict',
+			)
+		}
+
+		const reason = children[0]?.tag ?? 'unknown'
+		if (node.attrs.code === undefined) return this.end(DisconnectReason.connectionLost, reason)
+
+		const code = Number(node.attrs.code)
+		this.end(code === STREAM_LOGGED_OUT ? DisconnectReason.loggedOut : code, reason)
 	}
 
 	// --- Keep-alive and the end -------------------------------------------------
@@ -433,9 +545,15 @@ export class LinkedDeviceClient extends EventEmitter {
 			return this.end(DisconnectReason.connectionLost, 'keep-alive')
 		}
 
-		this.query({ tag: 'iq', attrs: { to: 's.whatsapp.net', type: 'get', xmlns: 'w:p' }, content: [{ tag: 'ping', attrs: {} }] }).catch(
-			() => {},
-		)
+		// Any answer, an error one included, proves the line; none within the
+		// interval and five seconds more is a lost one (read in
+		// packages/baileys/src/Socket/socket.ts at 5224ba5).
+		this.query(
+			{ tag: 'iq', attrs: { to: 's.whatsapp.net', type: 'get', xmlns: 'w:p' }, content: [{ tag: 'ping', attrs: {} }] },
+			KEEP_ALIVE_MS + 5_000,
+		).catch(error => {
+			if (error.code === 'timeout') this.end(DisconnectReason.connectionLost, 'ping unanswered')
+		})
 	}
 
 	// --- The unlink ---------------------------------------------------------------
@@ -486,6 +604,7 @@ export class LinkedDeviceClient extends EventEmitter {
 		this.closed = true
 		clearInterval(this.keepAlive)
 		clearTimeout(this.qrTimer)
+		this.stopOfflineCatchUp()
 		for (const { reject, timer } of this.pending.values()) {
 			clearTimeout(timer)
 			reject(new QueryError('connection closed', 'closed'))
